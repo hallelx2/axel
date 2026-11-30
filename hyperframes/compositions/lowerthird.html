@@ -1,0 +1,43 @@
+<template>
+  <style>
+    @font-face { font-family: "Google Sans"; src: url("assets/fonts/GoogleSans-400.woff2") format("woff2"); font-weight: 400; }
+    @font-face { font-family: "Google Sans"; src: url("assets/fonts/GoogleSans-500.woff2") format("woff2"); font-weight: 500; }
+    #root { position: absolute; inset: 0; pointer-events: none; }
+    #lt-card {
+      position: absolute; left: 48px; top: 905px; width: 484px; height: 137px;
+      background: #ffffff; border-radius: 6px; overflow: hidden;
+      box-shadow: 0 4px 14px rgba(32, 33, 36, 0.16), 0 1px 3px rgba(32, 33, 36, 0.10);
+      display: flex; align-items: center; gap: 24px; padding: 0 24px 6px;
+      font-family: "Google Sans", sans-serif;
+    }
+    #lt-mark {
+      width: 84px; height: 84px; border-radius: 16px; background: #f1f3f4;
+      display: grid; place-items: center; flex: none;
+    }
+    #lt-name { font-size: 46px; font-weight: 500; line-height: 1.08; color: #1f1f1f; letter-spacing: -0.3px; white-space: nowrap; }
+    #lt-role { font-size: 28px; font-weight: 400; line-height: 1.25; color: #676767; white-space: nowrap; }
+    #lt-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; display: flex; }
+    #lt-bar i { flex: 1; }
+  </style>
+  <div id="root" data-composition-id="lowerthird" data-width="1920" data-height="1080" data-no-timeline
+       data-composition-variables='[
+         {"id":"lt-name-text","type":"string","label":"Name","default":"Halleluyah"},
+         {"id":"lt-role-text","type":"string","label":"Show","default":"Agents Engineering"}
+       ]'>
+    <div id="lt-card">
+      <div id="lt-mark">
+        <!-- your own mark goes here; four-colour arc as a neutral placeholder -->
+        <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
+          <path d="M8 46 C 14 18, 42 18, 48 46" fill="none" stroke="#4285F4" stroke-width="7" stroke-linecap="round"/>
+          <path d="M16 46 C 20 30, 36 30, 40 46" fill="none" stroke="#EA4335" stroke-width="6" stroke-linecap="round"/>
+          <circle cx="28" cy="44" r="5" fill="#FBBC04"/>
+        </svg>
+      </div>
+      <div>
+        <div id="lt-name" data-var-text="lt-name-text">Halleluyah</div>
+        <div id="lt-role" data-var-text="lt-role-text">Agents Engineering</div>
+      </div>
+      <div id="lt-bar"><i style="background:#4285F4"></i><i style="background:#EA4335"></i><i style="background:#FBBC04"></i><i style="background:#34A853"></i></div>
+    </div>
+  </div>
+</template>

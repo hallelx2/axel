@@ -1,0 +1,15 @@
+[package]
+name = "google-stage"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "A talk-to-camera explainer in the Google stage look, written frame by frame with FFrames."
+
+[dependencies]
+# Same pinned FFrames and features as MBPrep's films, so skia-bindings finds a prebuilt Skia (the build box cannot
+# reach googlesource.com to build it). The film still renders with Skia on the CPU (main.rs); Vulkan is never opened.
+fframes = { version = "=1.2.1-rc.30", features = ["compile-time-svgtree", "cli", "build-portable"] }
+fframes_skia_renderer = { version = "=1.2.1-rc.30", features = ["vulkan", "cli"] }
+
+[profile.release]
+opt-level = 3

@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Three ways to wire agents — Engineer's HUD</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=block" rel="stylesheet">
+<style>
+:root{
+  --bg:#0C1216;
+  --panel:#121B21;
+  --line:#22303A;
+  --line2:#3A4C58;
+  --trace:#6E8796;
+  --text:#E4EBEF;
+  --muted:#8C9CA7;
+  --acc:#FFB23F;
+  --acc-soft:rgba(255,178,63,.16);
+  --mono:'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --disp:'Chakra Petch', 'JetBrains Mono', ui-monospace, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#050708;overflow:hidden}
+body{cursor:pointer;-webkit-font-smoothing:antialiased}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;
+  background:var(--bg);overflow:hidden;font-family:var(--mono);color:var(--text);
+  font-variant-numeric:tabular-nums}
+.layer{position:absolute;inset:0;pointer-events:none}
+#grid{
+  background-image:
+    linear-gradient(to right, rgba(130,160,180,.10) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(130,160,180,.10) 1px, transparent 1px),
+    linear-gradient(to right, rgba(130,160,180,.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(130,160,180,.045) 1px, transparent 1px);
+  background-size:64px 64px,64px 64px,8px 8px,8px 8px;
+}
+#light{background:
+  radial-gradient(560px 560px at 475px 430px, rgba(120,150,170,.16), transparent 70%),
+  radial-gradient(1400px 900px at 50% 45%, transparent 55%, rgba(0,0,0,.55) 100%);}
+#spk{position:absolute;left:-40px;top:120px;width:960px;height:960px;object-fit:contain;
+  transform-origin:515px 235px;
+  filter:contrast(1.04) saturate(.9) brightness(.97) drop-shadow(0 28px 48px rgba(0,0,0,.55));}
+svg{position:absolute;left:0;top:0;overflow:visible}
+.disp{font-family:var(--disp)}
+
+/* title */
+#kicker{position:absolute;left:960px;top:96px;font-size:14px;letter-spacing:.14em;color:var(--acc);
+  text-transform:uppercase;white-space:nowrap}
+#title{position:absolute;left:956px;top:118px;font-family:var(--disp);font-weight:600;font-size:56px;
+  line-height:1.1;letter-spacing:-.02em;white-space:nowrap;color:var(--text)}
+#title span{display:inline-block;text-align:center;white-space:pre}
+
+/* readout */
+#readout{position:absolute;left:648px;top:172px;width:280px;padding:12px 16px;font-size:16px;line-height:26px;color:var(--text);
+  background:rgba(12,18,22,.9);border:1px solid var(--line);box-shadow:0 12px 32px rgba(0,0,0,.35)}
+#readout .row{display:flex;gap:12px;height:26px;white-space:pre}
+#readout .k{color:var(--muted);width:64px;flex:none;letter-spacing:.06em}
+#readout .v{flex:1;min-width:0}
+#lock{display:inline-block;margin-left:10px;padding:0 6px;font-size:12px;line-height:18px;
+  letter-spacing:.1em;color:#0C1216;background:var(--acc);vertical-align:2px}
+#vbar{display:flex;gap:3px;height:26px;align-items:center}
+#vbar i{display:block;width:9px;height:12px;background:#24323B}
+#vbar i.on{background:var(--acc)}
+
+/* top bar */
+.hudtext{position:absolute;font-size:13px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase;white-space:nowrap}
+#tl{left:64px;top:52px}
+#tr{right:96px;top:52px;text-align:right}
+#tr b{color:var(--text);font-weight:500}
+
+/* name strip */
+#name{position:absolute;left:64px;top:912px;width:416px;height:88px;
+  background:rgba(12,18,22,.84);border:1px solid var(--line2);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#name .bar{position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--acc)}
+#name .who{position:absolute;left:28px;top:12px;font-family:var(--disp);font-weight:600;font-size:36px;
+  line-height:1.1;letter-spacing:-.01em;color:var(--text)}
+#name .role{position:absolute;left:28px;top:56px;font-size:14px;line-height:20px;letter-spacing:.14em;color:var(--acc)}
+#name .tag{position:absolute;right:20px;top:16px;font-size:12px;letter-spacing:.1em;color:var(--muted);text-align:right;line-height:18px}
+
+/* run prompt (idle only) */
+#run{position:absolute;left:576px;top:1016px;height:40px;padding:0 18px;
+  font:500 14px/40px var(--mono);letter-spacing:.14em;color:var(--acc);
+  background:rgba(12,18,22,.9);border:1px solid var(--acc);cursor:pointer;white-space:nowrap}
+#run:focus-visible{outline:2px solid var(--text);outline-offset:3px}
+@media (hover:hover){#run:hover{background:var(--acc);color:#0C1216}}
+#run[hidden]{display:none}
+</style>
+</head>
+<body>
+<div id="stage" role="img" aria-label="Halleluyah explains three ways to wire AI agents: sequential, parallel and hierarchical, drawn as technical schematics beside him.">
+  <div id="grid" class="layer"></div>
+  <div id="light" class="layer"></div>
+  <svg id="back" width="1920" height="1080" viewBox="0 0 1920 1080" aria-hidden="true"></svg>
+  <video id="spk" src="speaker.webm" playsinline preload="auto" poster="speaker-7.png"></video>
+  <svg id="hud" width="1920" height="1080" viewBox="0 0 1920 1080" aria-hidden="true">
+    <defs>
+      <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+        <feGaussianBlur stdDeviation="4" result="b"/>
+        <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+      <filter id="halo" x="-100%" y="-100%" width="300%" height="300%">
+        <feGaussianBlur stdDeviation="7"/>
+      </filter>
+    </defs>
+  </svg>
+  <div class="hudtext" id="tl">Sig · 1920×1080 · 30 fps</div>
+  <div class="hudtext" id="tr">T+ <b id="tc">00:00.00</b> / 00:09.80</div>
+  <div id="kicker"></div>
+  <div id="title" aria-label="Three ways to wire agents"></div>
+  <div id="readout" aria-hidden="true">
+    <div class="row"><span class="k">TRACK</span><span class="v"><span id="r0"></span><span id="lock">LOCK</span></span></div>
+    <div class="row"><span class="k">T+</span><span class="v" id="r1"></span></div>
+    <div class="row"><span class="k">FRAME</span><span class="v" id="r2"></span></div>
+    <div class="row"><span class="k">VOICE</span><span class="v"><span id="vbar"></span></span></div>
+    <div class="row"><span class="k"></span><span class="v"><svg id="spark" width="176" height="26" viewBox="0 0 176 26" style="position:relative"></svg></span></div>
+    <div class="row"><span class="k">STAGE</span><span class="v" id="r5"></span></div>
+  </div>
+  <div id="name">
+    <div class="bar"></div>
+    <div class="who">Halleluyah</div>
+    <div class="role">AGENTS ENGINEERING</div>
+    <div class="tag">SPKR<br>01</div>
+  </div>
+  <button id="run" type="button" hidden>▶ RUN SCENE · CLICK OR SPACE</button>
+</div>
+
+<script>
+(() => {
+'use strict';
+const NS = 'http://www.w3.org/2000/svg';
+const W = 1920, H = 1080, DUR = 9.8;
+const ACC = [255,178,63], TRACE = [110,135,150], LINE2 = [58,76,88];
+const CUE = { title:.25, seq:1.41, par:3.58, hier:6.23, pick:8.47 };
+const ENV = [0,0,0,0,0,0,0,0,0,0,0,0,0,33,68,79,68,22,7,83,88,41,12,10,24,13,5,3,1,0,0,0,0,0,0,0,0,0,0,1,10,41,18,10,26,83,53,53,52,14,29,62,81,62,28,12,5,1,14,50,81,64,57,46,41,40,20,8,13,36,40,44,46,43,25,34,34,54,68,48,29,14,5,2,8,17,23,23,24,16,6,9,41,68,41,24,17,6,10,18,24,17,16,13,16,12,17,11,2,0,0,4,81,99,88,83,60,38,37,38,42,46,48,59,54,56,55,60,48,33,31,15,8,2,1,16,29,33,19,15,46,67,61,71,59,30,19,15,10,15,15,26,28,38,42,33,34,29,10,6,1,1,0,3,19,21,23,24,25,24,27,32,21,18,15,27,23,26,24,12,11,29,19,17,22,26,22,9,3,1,1,31,79,62,49,50,57,89,34,9,5,34,36,12,7,31,59,47,29,16,8,3,1,4,11,20,23,43,51,40,14,6,1,1,6,18,18,18,21,20,31,70,76,77,68,36,15,6,4,30,30,31,13,4,1,0,0,5,32,35,14,5,7,18,23,10,5,2,1,4,27,22,18,4,3,16,21,18,14,11,6,2,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+
+/* ---------- maths: every value below is a pure function of t ---------- */
+const clamp = (x,a=0,b=1) => Math.min(b, Math.max(a, x));
+const lerp = (a,b,k) => a + (b-a)*k;
+const easeOut = (dt,d) => { const x = clamp(dt/d); return 1 - Math.pow(1-x, 3); };
+const easeIn = (dt,d) => { const x = clamp(dt/d); return x*x*x; };
+const easeIO = (dt,d) => { const x = clamp(dt/d); return x<.5 ? 4*x*x*x : 1 - Math.pow(-2*x+2,3)/2; };
+const spring = (dt,d=.7) => { if (dt<=0) return 0; const s = dt/d; if (s>=3) return 1; return 1 - Math.exp(-4.5*s)*Math.cos(5.2*s); };
+const mix = (a,b,k) => `rgb(${Math.round(lerp(a[0],b[0],k))},${Math.round(lerp(a[1],b[1],k))},${Math.round(lerp(a[2],b[2],k))})`;
+const fmt = t => { const s = Math.max(0,t); const m = Math.floor(s/60); const r = s - m*60;
+  return String(m).padStart(2,'0') + ':' + r.toFixed(2).padStart(5,'0'); };
+const hash = (a,b) => { let h = (a*374761393 + b*668265263) | 0; h = (h ^ (h>>>13)) * 1274126177 | 0; return (h ^ (h>>>16)) >>> 0; };
+
+/* ---------- svg helpers ---------- */
+const el = (tag, attrs={}, parent) => { const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+const set = (e, attrs) => { for (const k in attrs) e.setAttribute(k, attrs[k]); };
+const corners = (x,y,w,h,l) => `M${x} ${y+l}V${y}H${x+l}M${x+w-l} ${y}H${x+w}V${y+l}M${x+w} ${y+h-l}V${y+h}H${x+w-l}M${x+l} ${y+h}H${x}V${y+h-l}`;
+
+const back = document.getElementById('back');
+const hud = document.getElementById('hud');
+const video = document.getElementById('spk');
+
+/* ---------- background reticle (behind presenter) ---------- */
+const RC = {x:475, y:400};
+const ret = el('g', {}, back);
+const retRot = el('g', {}, ret);
+el('circle', {cx:RC.x, cy:RC.y, r:318, fill:'none', stroke:'rgba(140,165,180,.22)', 'stroke-width':1}, ret);
+el('circle', {cx:RC.x, cy:RC.y, r:346, fill:'none', stroke:'rgba(140,165,180,.28)', 'stroke-width':6, 'stroke-dasharray':'1.2 10.9'}, retRot);
+el('circle', {cx:RC.x, cy:RC.y, r:346, fill:'none', stroke:'rgba(255,178,63,.45)', 'stroke-width':6, 'stroke-dasharray':'1.2 106.4', 'stroke-dashoffset':0}, retRot);
+el('path', {d:`M${RC.x-400} ${RC.y}H${RC.x-360}M${RC.x+360} ${RC.y}H${RC.x+400}M${RC.x} ${RC.y-400}V${RC.y-360}`, stroke:'rgba(140,165,180,.4)', 'stroke-width':1}, ret);
+const retArc = el('path', {d:'', fill:'none', stroke:'rgba(255,178,63,.55)', 'stroke-width':1.5}, ret);
+
+/* ---------- stage frame + rulers ---------- */
+const frame = el('g', {}, hud);
+el('path', {d:corners(24,24,W-48,H-48,28), fill:'none', stroke:'#4A5E6B', 'stroke-width':1.5}, frame);
+{ let d = ''; for (let x=64; x<=W-64; x+=16) { const L = x%320===0 ? 12 : x%64===0 ? 8 : 4; d += `M${x} 24V${24+L}`; }
+  el('path', {d, stroke:'rgba(140,165,180,.38)', 'stroke-width':1}, frame);
+  let d2 = ''; for (let y=96; y<=H-96; y+=16) { const L = y%160===0 ? 12 : y%64===0 ? 8 : 4; d2 += `M24 ${y}H${24+L}`; }
+  el('path', {d:d2, stroke:'rgba(140,165,180,.38)', 'stroke-width':1}, frame);
+  for (let y=160; y<=H-160; y+=160) { const tx = el('text', {x:42, y:y+4, fill:'#5F717D', 'font-size':11, 'font-family':'JetBrains Mono, monospace'}, frame); tx.textContent = String(y).padStart(4,'0'); }
+}
+
+/* ---------- presenter targeting brackets ---------- */
+const TGT = {x:322, y:140, w:306, h:432};          // head + shoulders, outside the face
+const brk = el('path', {d:'', fill:'none', stroke:'#FFB23F', 'stroke-width':2.5, 'stroke-linecap':'square'}, hud);
+const brkTicks = el('path', {d:'', fill:'none', stroke:'rgba(255,178,63,.7)', 'stroke-width':1.5}, hud);
+const brkLbl = el('text', {x:0, y:0, fill:'#FFB23F', 'font-size':13, 'letter-spacing':'1.6', 'font-family':'JetBrains Mono, monospace'}, hud);
+brkLbl.textContent = 'TGT·01  ACQ';
+const leader = el('path', {d:'', fill:'none', stroke:'rgba(255,178,63,.75)', 'stroke-width':1}, hud);
+const leaderDot = el('rect', {width:5, height:5, fill:'#FFB23F'}, hud);
+
+/* ---------- title rule ---------- */
+const rule = el('path', {d:'M960 204H1024', stroke:'#FFB23F', 'stroke-width':2, 'stroke-dasharray':'64 64'}, hud);
+
+/* ---------- panels ---------- */
+const COL = {x0:960, x1:1824, dx0:1136};
+const PY = [232, 496, 760], PH = 240;
+const PANELS = [
+  {num:'01', name:'SEQUENTIAL', counts:'4 NODES · 3 LINKS', cue:CUE.seq},
+  {num:'02', name:'PARALLEL', counts:'5 NODES · 6 LINKS', cue:CUE.par},
+  {num:'03', name:'HIERARCHICAL', counts:'4 NODES · 3 LINKS', cue:CUE.hier},
+];
+const marker = el('path', {d:'', fill:'#FFB23F'}, hud);
+
+PANELS.forEach((p,i) => {
+  const y = PY[i];
+  p.chrome = el('g', {}, hud);
+  p.hair = el('path', {d:`M${COL.x0} ${y}H${COL.x1}`, stroke:'#3A4C58', 'stroke-width':1, pathLength:1, 'stroke-dasharray':'1 1', 'stroke-dashoffset':1}, p.chrome);
+  let td = ''; for (let x=COL.x0; x<=COL.x1; x+=32) td += `M${x} ${y}V${y + ((x-COL.x0)%160===0 ? 8 : 4)}`;
+  p.ticks = el('path', {d:td, stroke:'#3A4C58', 'stroke-width':1}, p.chrome);
+  p.numT = el('text', {x:COL.x0, y:y+62, 'font-size':44, 'font-weight':600, 'font-family':'Chakra Petch, sans-serif', 'letter-spacing':'-0.5'}, p.chrome); p.numT.textContent = p.num;
+  p.nameT = el('text', {x:COL.x0, y:y+92, 'font-size':15, 'font-weight':500, 'font-family':'JetBrains Mono, monospace', 'letter-spacing':'2.1'}, p.chrome); p.nameT.textContent = p.name;
+  p.cntT = el('text', {x:COL.x0, y:y+118, 'font-size':13, fill:'#8C9CA7', 'font-family':'JetBrains Mono, monospace', 'letter-spacing':'0.8'}, p.chrome); p.cntT.textContent = p.counts;
+  p.chip = el('rect', {x:COL.x0, y:y+138, width:128, height:26, fill:'none', 'stroke-width':1}, p.chrome);
+  p.chipDot = el('rect', {x:COL.x0+10, y:y+148, width:6, height:6}, p.chrome);
+  p.chipT = el('text', {x:COL.x0+24, y:y+156, 'font-size':12, 'font-family':'JetBrains Mono, monospace', 'letter-spacing':'1.4'}, p.chrome);
+  p.frameC = el('path', {d:corners(COL.dx0, y+14, COL.x1-COL.dx0, PH-26, 10), fill:'none', stroke:'#2E3D47', 'stroke-width':1}, p.chrome);
+  p.wait = el('text', {x:(COL.dx0+COL.x1)/2, y:y+132, 'text-anchor':'middle', 'font-size':13, fill:'#5F717D', 'font-family':'JetBrains Mono, monospace', 'letter-spacing':'2.6'}, p.chrome);
+  p.wait.textContent = 'AWAITING SIGNAL';
+  p.diag = el('g', {}, hud);
+  p.traceL = el('g', {}, p.diag);
+  p.pktL = el('g', {}, p.diag);
+  p.nodeL = el('g', {}, p.diag);
+  p.overL = el('g', {}, p.diag);
+});
+
+/* node factory */
+function node(parent, n) {
+  const g = el('g', {}, parent);
+  const r = el('rect', {x:-n.w/2, y:-n.h/2, width:n.w, height:n.h, 'stroke-width':1.25}, g);
+  el('path', {d:corners(-n.w/2-3, -n.h/2-3, n.w+6, n.h+6, 7), fill:'none', stroke:'rgba(228,235,239,.55)', 'stroke-width':1}, g);
+  const lbl = el('text', {x:0, y:6.5, 'text-anchor':'middle', 'font-size':18, 'font-weight':500, 'font-family':'Chakra Petch, sans-serif'}, g);
+  lbl.textContent = n.label;
+  const id = el('text', {x:-n.w/2-3, y:-n.h/2-10, 'font-size':11, fill:'#8C9CA7', 'font-family':'JetBrains Mono, monospace', 'letter-spacing':'1.2'}, g);
+  id.textContent = n.id;
+  return Object.assign(n, {g, r, lbl});
+}
+const NH = 46;
+function trace(parent, d, endArrow) {
+  const p = el('path', {d, fill:'none', stroke:'#6E8796', 'stroke-width':1.5, 'stroke-linejoin':'miter', pathLength:1, 'stroke-dasharray':'1 1', 'stroke-dashoffset':1}, parent);
+  const a = endArrow ? el('path', {d:endArrow, fill:'none', stroke:'#6E8796', 'stroke-width':1.5, opacity:0}, parent) : null;
+  return {p, a};
+}
+const arrowR = (x,y) => `M${x-8} ${y-5}L${x-1} ${y}L${x-8} ${y+5}`;
+const arrowD = (x,y) => `M${x-5} ${y-8}L${x} ${y-1}L${x+5} ${y-8}`;
+function packet(parent, d) {
+  const g = el('g', {opacity:0}, parent);
+  const guide = el('path', {d, fill:'none', stroke:'none'}, g);
+  const tail = el('path', {d, fill:'none', stroke:'#FFB23F', 'stroke-width':2, 'stroke-linecap':'round', opacity:.55}, g);
+  const halo = el('circle', {r:11, fill:'rgba(255,178,63,.5)', filter:'url(#halo)'}, g);
+  const head = el('rect', {x:-4.5, y:-4.5, width:9, height:9, fill:'#FFD58C', transform:'rotate(45)'}, g);
+  const L = guide.getTotalLength();
+  return {g, guide, tail, halo, head, L};
+}
+function placePacket(pk, u, alpha, tailLen=64) {
+  if (alpha <= 0.001 || u < 0) { pk.g.setAttribute('opacity', 0); return null; }
+  const s = clamp(u) * pk.L;
+  const pt = pk.guide.getPointAtLength(s);
+  pk.g.setAttribute('opacity', alpha.toFixed(3));
+  set(pk.tail, {'stroke-dasharray':`${Math.min(tailLen, s)} ${pk.L*2}`, 'stroke-dashoffset': (-(Math.max(0, s - tailLen))).toFixed(2)});
+  set(pk.halo, {cx:pt.x.toFixed(2), cy:pt.y.toFixed(2)});
+  pk.head.setAttribute('transform', `translate(${pt.x.toFixed(2)} ${pt.y.toFixed(2)}) rotate(45)`);
+  return pt;
+}
+const nearBox = (pt, n, pad=36) => { if (!pt) return 0;
+  const dx = Math.max(Math.abs(pt.x - n.x) - n.w/2, 0), dy = Math.max(Math.abs(pt.y - n.y) - NH/2, 0);
+  return clamp(1 - Math.hypot(dx,dy)/pad); };
+
+/* --- 01 sequential --- */
+const S = PANELS[0]; { const cy = PY[0] + 128;
+  const xs = [1210, 1395.33, 1580.67, 1766];
+  S.nodes = [['IN','Input'],['M1','LLM'],['M2','LLM'],['OUT','Output']].map(([id,label],k) =>
+    node(S.nodeL, {id, label, x:xs[k], y:cy, w:116, h:NH}));
+  S.traces = [0,1,2].map(k => trace(S.traceL, `M${xs[k]+58} ${cy}H${xs[k+1]-58}`, arrowR(xs[k+1]-59, cy)));
+  S.pk = packet(S.pktL, `M${xs[0]+58} ${cy}H${xs[3]-58}`);
+}
+/* --- 02 parallel --- */
+const P = PANELS[1]; { const cy = PY[1] + 120; const ys = [cy-74, cy, cy+74];
+  P.input = node(P.nodeL, {id:'IN', label:'Input', x:1210, y:cy, w:116, h:NH});
+  P.llms = ys.map((y,k) => node(P.nodeL, {id:'M'+(k+1), label:'LLM', x:1440, y, w:116, h:NH}));
+  P.agg = node(P.nodeL, {id:'AGG', label:'Aggregator', x:1748, y:cy, w:152, h:NH});
+  const fanD = y => y===cy ? `M1268 ${cy}H1382` : `M1268 ${cy}H1290L1364 ${y}H1382`;
+  const mrgD = y => y===cy ? `M1498 ${cy}H1672` : `M1498 ${y}H1580L1654 ${cy}H1672`;
+  P.fan = ys.map(y => trace(P.traceL, fanD(y), arrowR(1381, y)));
+  P.mrg = ys.map((y,k) => trace(P.traceL, mrgD(y), k===1 ? arrowR(1671, cy) : null));
+  P.jA = el('rect', {x:1286, y:cy-4, width:8, height:8, fill:'#6E8796', opacity:0}, P.traceL);
+  P.jB = el('rect', {x:1650, y:cy-4, width:8, height:8, fill:'#6E8796', opacity:0}, P.traceL);
+  P.pks = ys.map(y => packet(P.pktL, fanD(y) + 'H1498' + mrgD(y).replace(/^M[\d.]+ [\d.]+/, '')));
+  P.ring = el('rect', {x:1672, y:cy-NH/2, width:152, height:NH, fill:'none', stroke:'#FFB23F', 'stroke-width':1.5, opacity:0}, P.overL);
+}
+/* --- 03 hierarchical --- */
+const Hh = PANELS[2]; { const ry = PY[2] + 52, sy = PY[2] + 188;
+  const xs = [1222, 1488, 1754];
+  Hh.router = node(Hh.nodeL, {id:'RTR', label:'Router', x:1488, y:ry, w:140, h:NH});
+  Hh.specs = xs.map((x,k) => node(Hh.nodeL, {id:'S·'+'ABC'[k], label:'Specialist', x, y:sy, w:140, h:NH}));
+  const top = ry + NH/2, bus = top + 32, bot = sy - NH/2;
+  const brD = x => x===1488 ? `M1488 ${top}V${bot}` : `M1488 ${top}V${bus}H${x + (x<1488 ? 34 : -34)}L${x} ${bus+34}V${bot}`;
+  Hh.br = xs.map(x => trace(Hh.traceL, brD(x), arrowD(x, bot-1)));
+  Hh.jA = el('rect', {x:1484, y:bus-4, width:8, height:8, fill:'#6E8796', opacity:0}, Hh.traceL);
+  Hh.CHOSEN = 2;
+  Hh.route = el('path', {d:brD(xs[2]), fill:'none', stroke:'#FFB23F', 'stroke-width':2.5, filter:'url(#glow)', pathLength:1, 'stroke-dasharray':'1 1', 'stroke-dashoffset':1}, Hh.pktL);
+  Hh.pk = packet(Hh.pktL, brD(xs[2]));
+  const c = Hh.specs[2];
+  Hh.lock = el('path', {d:'', fill:'none', stroke:'#FFB23F', 'stroke-width':2}, Hh.overL);
+  Hh.sel = el('text', {x:c.x, y:sy + NH/2 + 22, 'text-anchor':'middle', 'font-size':12, fill:'#FFB23F', 'font-family':'JetBrains Mono, monospace', 'letter-spacing':'2.4', opacity:0}, Hh.overL);
+  Hh.sel.textContent = '◆ SELECTED';
+}
+
+/* ---------- html refs ---------- */
+const $ = id => document.getElementById(id);
+const kicker = $('kicker'), titleEl = $('title'), tc = $('tc');
+const r0 = $('r0'), r1 = $('r1'), r2 = $('r2'), r5 = $('r5'), lockEl = $('lock'), readout = $('readout');
+const vbar = $('vbar'), spark = $('spark'), nameEl = $('name'), runBtn = $('run');
+const VSEG = 14; const segs = []; for (let i=0;i<VSEG;i++){ const s = document.createElement('i'); vbar.appendChild(s); segs.push(s); }
+const sparkLine = el('polyline', {points:'', fill:'none', stroke:'#FFB23F', 'stroke-width':1.25, 'stroke-linejoin':'round'}, spark);
+el('path', {d:'M0 25.5H176', stroke:'#2E3D47', 'stroke-width':1}, spark);
+
+const TITLE = 'Three ways to wire agents';
+const KICK = 'AGENT TOPOLOGIES  /  03 PATTERNS';
+const GLYPHS = '01<>/\\+=#*:';
+const tSpans = [...TITLE].map(ch => { const s = document.createElement('span'); s.textContent = ch; titleEl.appendChild(s); return s; });
+function lockTitleWidths() { tSpans.forEach(s => { s.style.width = ''; }); tSpans.forEach(s => { s.style.width = s.getBoundingClientRect().width / currentScale + 'px'; }); }
+
+/* ---------- the frame function ---------- */
+function setNode(n, appear, glow=0, sel=0, dim=1) {
+  const sc = 0.9 + 0.1*spring(appear.dt, .55);
+  const a = easeOut(appear.dt, .3) * dim;
+  n.g.setAttribute('transform', `translate(${n.x} ${n.y}) scale(${sc.toFixed(4)})`);
+  n.g.setAttribute('opacity', a.toFixed(3));
+  const k = Math.max(glow, sel);
+  set(n.r, {fill: mix([18,27,33],[48,36,16], Math.max(sel, glow*.45)), stroke: mix([75,97,112], ACC, k)});
+  n.lbl.setAttribute('fill', mix([228,235,239], ACC, sel));
+}
+function drawTrace(tr, dt, d, color=TRACE) {
+  const p = easeIO(dt, d);
+  set(tr.p, {'stroke-dashoffset': (1-p).toFixed(4), stroke: mix(color, color, 0)});
+  if (tr.a) tr.a.setAttribute('opacity', clamp((p-.9)*10).toFixed(3));
+  return p;
+}
+
+function draw(t) {
+  /* clocks */
+  tc.textContent = fmt(t);
+  const frameNo = Math.min(294, Math.floor(t*30 + 1e-6));
+
+  /* presenter push-in + parallax */
+  const push = 1 + 0.03*easeIO(t, DUR);
+  video.style.transform = `scale(${push.toFixed(5)})`;
+  const retIn = spring(t - .05, .9);
+  ret.setAttribute('opacity', (easeOut(t, .8)).toFixed(3));
+  ret.setAttribute('transform', `translate(${RC.x} ${RC.y}) scale(${(0.92 + .08*retIn).toFixed(4)}) translate(${-RC.x} ${-RC.y})`);
+  retRot.setAttribute('transform', `rotate(${(t*3.2).toFixed(3)} ${RC.x} ${RC.y})`);
+  { const a0 = -110 + t*14, a1 = a0 + 40*easeOut(t-.3, 1.2); const r = 318;
+    const p = a => [RC.x + r*Math.cos(a*Math.PI/180), RC.y + r*Math.sin(a*Math.PI/180)];
+    const [x0,y0] = p(a0), [x1,y1] = p(Math.max(a0+0.01, a1));
+    retArc.setAttribute('d', `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 0 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`); }
+
+  /* targeting brackets: contract from wide, then follow with a smooth lag */
+  { const k = spring(t - .05, .95);
+    const drift = { x: 3.5*Math.sin(t*0.9) + 1.5*Math.sin(t*2.3+.7), y: 2.5*Math.sin(t*.7+1.1) };
+    let x = lerp(150, TGT.x, k) + drift.x, y = lerp(70, TGT.y, k) + drift.y;
+    let w = lerp(650, TGT.w, k), h = lerp(860, TGT.h, k);
+    // follow the push-in (scale about the head)
+    const ox = 475, oy = 355;
+    x = ox + (x-ox)*push; y = oy + (y-oy)*push; w *= push; h *= push;
+    const L = 30;
+    brk.setAttribute('d', corners(x, y, w, h, L));
+    brk.setAttribute('opacity', easeOut(t, .25).toFixed(3));
+    const tk = 8;
+    brkTicks.setAttribute('d', `M${x+w/2} ${y-tk}V${y+tk*0.0}M${x+w/2} ${y+h}V${y+h+tk}M${x-tk} ${y+h/2}H${x}M${x+w} ${y+h/2}H${x+w+tk}`);
+    brkTicks.setAttribute('opacity', easeOut(t-.6, .4).toFixed(3));
+    set(brkLbl, {x:(x).toFixed(2), y:(y-12).toFixed(2), opacity: easeOut(t-.8, .3).toFixed(3)});
+    brkLbl.textContent = t > 1.0 ? 'TGT·01  LOCKED' : 'TGT·01  ACQ';
+    const lx = x + w + 14, ly = y + 58;
+    const lp = easeOut(t - .55, .35);
+    leader.setAttribute('d', `M${lx.toFixed(2)} ${ly.toFixed(2)}H${lerp(lx, 632, lp).toFixed(2)}L${lerp(lx,647,lp).toFixed(2)} ${lerp(ly,197,lp).toFixed(2)}`);
+    leader.setAttribute('opacity', (lp>0 ? 1 : 0));
+    set(leaderDot, {x:(lx-2.5).toFixed(2), y:(ly-2.5).toFixed(2), opacity: lp>0 ? 1 : 0});
+  }
+
+  /* readout: typed in, then live */
+  { const typ = (i, s) => { const k = clamp((t - .6 - i*.07)/.3); return s.slice(0, Math.floor(k*s.length)); };
+    readout.style.opacity = easeOut(t - .55, .25).toFixed(3);
+    r0.textContent = typ(0, 'SPKR-01');
+    lockEl.style.opacity = easeOut(t - 1.0, .25).toFixed(3);
+    r1.textContent = typ(1, fmt(t));
+    r2.textContent = typ(2, String(frameNo).padStart(4,'0') + ' / 0294');
+    const lv = ENV[Math.min(ENV.length-1, frameNo)] / 99;
+    const vin = clamp((t - .81)/.3);
+    const lit = Math.round(lv * VSEG);
+    segs.forEach((s,i) => { s.className = i < lit ? 'on' : ''; s.style.opacity = (i/VSEG < vin) ? 1 : 0; });
+    const N = 44, pts = [];
+    for (let i=0;i<N;i++){ const f = frameNo - (N-1-i); const v = f>=0 ? ENV[Math.min(ENV.length-1,f)]/99 : 0; pts.push(`${(i*4).toFixed(0)},${(24 - v*22).toFixed(1)}`); }
+    sparkLine.setAttribute('points', pts.join(' '));
+    spark.style.opacity = clamp((t - .88)/.3).toFixed(3);
+    let stage = 'STANDBY';
+    if (t >= CUE.pick) stage = '03 ROUTED > S·C'; else if (t >= CUE.hier) stage = '03 HIERARCHICAL';
+    else if (t >= CUE.par) stage = '02 PARALLEL'; else if (t >= CUE.seq) stage = '01 SEQUENTIAL';
+    r5.textContent = typ(5, stage);
+  }
+
+  /* name strip */
+  { const k = easeOut(t - .45, .55);
+    nameEl.style.clipPath = `inset(0 ${(100 - 100*k).toFixed(2)}% 0 0)`;
+    nameEl.style.transform = `translateX(${(-16*(1-k)).toFixed(2)}px)`;
+    nameEl.querySelector('.who').style.opacity = easeOut(t - .7, .35).toFixed(3);
+    nameEl.querySelector('.role').style.opacity = easeOut(t - .8, .35).toFixed(3);
+    nameEl.querySelector('.tag').style.opacity = easeOut(t - .9, .35).toFixed(3); }
+
+  /* title: decode in */
+  { const kk = easeOut(t - CUE.title, .35);
+    kicker.style.opacity = kk.toFixed(3);
+    kicker.style.transform = `translateY(${(8*(1-kk)).toFixed(2)}px)`;
+    const kn = Math.floor(clamp((t - CUE.title)/.5) * KICK.length);
+    kicker.textContent = KICK.slice(0, kn);
+    const f = Math.floor(t*30);
+    tSpans.forEach((s,i) => {
+      const reveal = CUE.title + .12 + i*.024, scr = reveal - .16;
+      let ch = TITLE[i], op = 1, col = '';
+      if (ch === ' ') { s.textContent = ' '; return; }
+      if (t < scr) { op = 0; }
+      else if (t < reveal) { ch = GLYPHS[hash(i, f) % GLYPHS.length]; col = '#FFB23F'; op = .85; }
+      if (s.textContent !== ch) s.textContent = ch;
+      s.style.opacity = op; s.style.color = col;
+    });
+    const rp = easeOut(t - (CUE.title + .7), .4);
+    rule.setAttribute('stroke-dashoffset', (64*(1-rp)).toFixed(2));
+  }
+
+  /* panel chrome, focus marker */
+  const cues = PANELS.map(p => p.cue);
+  PANELS.forEach((p,i) => {
+    const y = PY[i];
+    const intro = easeOut(t - (.55 + i*.12), .7);
+    p.hair.setAttribute('stroke-dashoffset', (1 - intro).toFixed(4));
+    p.ticks.setAttribute('opacity', (intro*.9).toFixed(3));
+    const started = t >= p.cue, next = cues[i+1] ?? Infinity;
+    const on = easeOut(t - p.cue, .35), off = easeOut(t - next, .5);
+    const chromeA = intro * lerp(lerp(.55, 1, on), .5, off);
+    p.chrome.setAttribute('opacity', chromeA.toFixed(3));
+    p.numT.setAttribute('fill', mix([95,113,125], ACC, on*(1-off)));
+    p.nameT.setAttribute('fill', mix([140,156,167], [228,235,239], on));
+    let st = 'STANDBY', live = 0;
+    if (started) { st = t < p.cue + 1.0 ? 'BUILDING' : 'LIVE'; live = 1; }
+    if (t >= next) { st = 'COMPLETE'; live = .4; }
+    if (i === 2 && t >= CUE.pick) st = 'ROUTED';
+    p.chipT.textContent = st;
+    p.chipT.setAttribute('fill', live === 1 ? '#FFB23F' : '#8C9CA7');
+    set(p.chip, {stroke: live === 1 ? 'rgba(255,178,63,.8)' : '#3A4C58'});
+    set(p.chipDot, {fill: live === 1 ? '#FFB23F' : '#5F717D'});
+    p.wait.setAttribute('opacity', (1 - easeOut(t - p.cue, .25)).toFixed(3));
+    p.diag.setAttribute('opacity', lerp(1, .5, off).toFixed(3));
+  });
+  { const c0 = PY[0] + 52;
+    let my = c0 + (PY[1]-PY[0]) * spring(t - CUE.par, .6) + (PY[2]-PY[1]) * spring(t - CUE.hier, .6);
+    const ma = easeOut(t - CUE.seq, .3);
+    marker.setAttribute('d', `M932 ${my-8}L940 ${my}L932 ${my+8}Z`);
+    marker.setAttribute('opacity', ma.toFixed(3));
+    marker.setAttribute('transform', `translate(${(-10*(1-ma)).toFixed(2)} 0)`); }
+
+  /* 01 sequential */
+  { const c = CUE.seq;
+    const stop = 1 - easeOut(t - CUE.par, .3);
+    let pt = null;
+    if (t >= c + 1.0) { const u = ((t - c - 1.0) % 1.5) / 1.5; pt = placePacket(S.pk, u, stop * easeOut(t - c - 1.0, .2)); }
+    else placePacket(S.pk, -1, 0);
+    S.nodes.forEach((n,k) => setNode(n, {dt: t - (c + .02 + k*.24)}, stop * nearBox(pt, n)));
+    S.traces.forEach((tr,k) => drawTrace(tr, t - (c + .16 + k*.24), .26));
+  }
+
+  /* 02 parallel: fan out together, merge */
+  { const c = CUE.par;
+    const stop = 1 - easeOut(t - CUE.hier, .3);
+    const pts = [];
+    const live = t >= c + 1.05, dtc = live ? (t - c - 1.05) % 1.8 : 0;
+    const u = clamp(dtc / 1.4);
+    const pa = live ? stop * easeOut(t - c - 1.05, .2) * (1 - easeOut(dtc - 1.34, .08)) : 0;
+    P.pks.forEach(pk => { const pt = placePacket(pk, live ? u : -1, pa, 56); if (pt && pa > 0) pts.push(pt); });
+    const g = n => pts.length ? Math.max(...pts.map(pt => nearBox(pt, n))) : 0;
+    setNode(P.input, {dt: t - (c + .02)}, stop * g(P.input));
+    P.llms.forEach((n,k) => setNode(n, {dt: t - (c + .42 + k*.035)}, stop * g(n)));
+    // the aggregator holds its glow while the merge ring expands
+    const landed = live ? clamp(1 - (dtc - 1.4) / .4) * (dtc >= 1.4 ? 1 : 0) : 0;
+    setNode(P.agg, {dt: t - (c + .82)}, stop * Math.max(g(P.agg), landed));
+    P.fan.forEach(tr => drawTrace(tr, t - (c + .14), .3));
+    P.mrg.forEach(tr => drawTrace(tr, t - (c + .56), .28));
+    P.jA.setAttribute('opacity', easeOut(t - (c + .18), .2).toFixed(3));
+    P.jB.setAttribute('opacity', easeOut(t - (c + .74), .2).toFixed(3));
+    if (live && dtc >= 1.4 && stop > 0) {
+      const e = easeOut(dtc - 1.4, .4), grow = 14*e;
+      set(P.ring, {x:1672 - grow, y:(PY[1]+120) - NH/2 - grow, width:152 + 2*grow, height:NH + 2*grow, opacity:((1 - e) * stop).toFixed(3)});
+    } else P.ring.setAttribute('opacity', 0);
+  }
+
+  /* 03 hierarchical: router scans, then picks */
+  { const c = CUE.hier, pk = CUE.pick;
+    const picked = t >= pk;
+    const rG = picked ? easeOut(t - pk, .2) : 0;
+    setNode(Hh.router, {dt: t - (c + .02)}, rG, 0);
+    Hh.br.forEach((tr,k) => drawTrace(tr, t - (c + .3 + Math.abs(k-1)*.06), .36));
+    Hh.jA.setAttribute('opacity', easeOut(t - (c + .36), .2).toFixed(3));
+    const dimOthers = easeOut(t - (pk + .15), .45);
+    Hh.specs.forEach((n,k) => {
+      let scan = 0;
+      if (t >= c + 1.0) {
+        const ph = (((t - c - 1.0) / 1.05) - k/3) % 1;
+        scan = clamp(1 - Math.abs(ph - .17) * 4.5) * .85 * (1 - easeOut(t - pk, .2));
+      }
+      const isC = k === Hh.CHOSEN;
+      const sel = isC ? easeOut(t - (pk + .3), .3) : 0;
+      setNode(n, {dt: t - (c + .55 + k*.08)}, isC ? Math.max(scan, sel) : scan, sel, isC ? 1 : lerp(1, .35, dimOthers));
+      set(Hh.br[k].p, {stroke: mix(TRACE, ACC, scan*.8), opacity: (isC ? 1 : lerp(1, .35, dimOthers)).toFixed(3)});
+      if (Hh.br[k].a) Hh.br[k].a.setAttribute('stroke', mix(TRACE, ACC, scan*.8));
+    });
+    // chosen route draws in with a packet riding its front
+    const rp = easeIO(t - pk, .36);
+    Hh.route.setAttribute('stroke-dashoffset', (1 - rp).toFixed(4));
+    Hh.route.setAttribute('opacity', picked ? 1 : 0);
+    placePacket(Hh.pk, picked ? rp : -1, picked ? (1 - easeOut(t - (pk + .42), .25)) : 0, 72);
+    // lock brackets spring onto the chosen specialist
+    const n = Hh.specs[Hh.CHOSEN];
+    const lk = spring(t - (pk + .3), .55);
+    const pad = 8 + 18*(1 - lk);
+    set(Hh.lock, {d:corners(n.x - n.w/2 - pad, n.y - NH/2 - pad, n.w + 2*pad, NH + 2*pad, 10), opacity: easeOut(t - (pk + .3), .2).toFixed(3)});
+    Hh.sel.setAttribute('opacity', easeOut(t - (pk + .45), .3).toFixed(3));
+  }
+}
+
+/* ---------- scaling ---------- */
+const stage = document.getElementById('stage');
+let currentScale = 1;
+function fit() {
+  const vw = innerWidth, vh = innerHeight;
+  const s = Math.min(vw / W, vh / H);
+  currentScale = s;
+  stage.style.transform = `translate(${((vw - W*s)/2).toFixed(2)}px, ${((vh - H*s)/2).toFixed(2)}px) scale(${s})`;
+}
+addEventListener('resize', fit); fit();
+
+/* ---------- clock + modes ---------- */
+const q = new URLSearchParams(location.search).get('t');
+const FRAME_MODE = q !== null && q !== '' && isFinite(+q);
+const POSTER_T = 9.0;
+let started = false;
+
+const once = (target, ev) => new Promise(res => target.addEventListener(ev, res, {once:true}));
+async function ready() { try { await document.fonts.ready; } catch (e) {} lockTitleWidths(); }
+async function seek(time) {
+  if (video.readyState < 1) await once(video, 'loadedmetadata');
+  const T = clamp(time, 0, video.duration || DUR);
+  if (Math.abs(video.currentTime - T) < 1e-4 && video.readyState >= 2) return;
+  const p = once(video, 'seeked'); video.currentTime = T; await p;
+}
+// wait until the seeked frame has actually been presented, so ?t= frames are exact
+function framePresented() {
+  return new Promise(res => {
+    let done = false; const fin = () => { if (!done) { done = true; res(); } };
+    if ('requestVideoFrameCallback' in video) video.requestVideoFrameCallback(() => requestAnimationFrame(fin));
+    else requestAnimationFrame(() => requestAnimationFrame(fin));
+    setTimeout(fin, 1500);
+  });
+}
+function loop() { draw(video.currentTime || 0); requestAnimationFrame(loop); }
+
+if (FRAME_MODE) {
+  video.muted = true;
+  document.body.style.cursor = 'default';
+  (async () => { await ready(); await seek(+q); draw(video.currentTime); requestAnimationFrame(loop); await framePresented(); draw(video.currentTime); document.documentElement.dataset.ready = '1'; })();
+} else {
+  runBtn.hidden = false;
+  (async () => { await ready(); await seek(POSTER_T); draw(video.currentTime); requestAnimationFrame(loop); })();
+  const play = async () => {
+    started = true; runBtn.hidden = true;
+    video.pause(); video.muted = false;
+    try { await seek(0); } catch (e) {}
+    try { await video.play(); } catch (e) { runBtn.hidden = false; }
+  };
+  addEventListener('click', play);
+  addEventListener('keydown', e => { if (e.code === 'Space' || e.key === ' ') { e.preventDefault(); play(); } });
+  runBtn.addEventListener('click', e => { e.stopPropagation(); play(); });
+  video.addEventListener('ended', () => { video.pause(); }); // holds the final frame
+}
+draw(0);
+})();
+</script>
+</body>
+</html>

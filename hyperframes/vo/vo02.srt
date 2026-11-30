@@ -1,0 +1,16 @@
+1
+00:00:00,050 --> 00:00:01,308
+Three patterns.
+
+2
+00:00:01,308 --> 00:00:03,903
+Sequential chains models in a pipeline.
+
+3
+00:00:03,903 --> 00:00:07,099
+Parallel runs several at once, and merges them.
+
+4
+00:00:07,099 --> 00:00:10,507
+Hierarchical lets a router pick the specialist.
+

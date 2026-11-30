@@ -1,0 +1,105 @@
+<!doctype html>
+<html
+  lang="en"
+  data-composition-variables='[
+    {"id":"color-cyc","type":"color","label":"Backdrop blue","default":"#70A9EC"},
+    {"id":"color-cyc-light","type":"color","label":"Backdrop highlight","default":"#8CC6FC"},
+    {"id":"color-cyc-dark","type":"color","label":"Backdrop shadow","default":"#5E9BE4"}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      /*
+        Look measured from the reference clip at 1920x1080:
+        backdrop cyc #65A3E9 (top-left) → #70A9EC (centre) → #89C5FC (lower right)
+        slide ink #1F1F1F · secondary #676767 · frame stroke #252525
+        Google Sans 400/500/700 · Google Sans Code for the editor
+        Card 1344x756 @ (48,162) r36 · tall PiP 450x756 @ (1420,162) r36
+        Corner PiP 257x258 @ (1560,762) r10 · lower third 484x137 @ (48,905)
+      */
+      :root {
+        --color-cyc: #70a9ec;
+        --color-cyc-light: #8cc6fc;
+        --color-cyc-dark: #5e9be4;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--color-cyc); }
+      #root { position: relative; width: 100%; height: 100%; overflow: hidden; }
+
+      /* Room A: the seamless blue backdrop, always underneath everything */
+      #cyc {
+        position: absolute; inset: 0; z-index: 0;
+        background:
+          radial-gradient(1400px 900px at 78% 88%, var(--color-cyc-light) 0%, rgba(140,198,252,0) 70%),
+          radial-gradient(1100px 800px at 8% 6%, var(--color-cyc-dark) 0%, rgba(94,155,228,0) 70%),
+          var(--color-cyc);
+      }
+
+      /* Speaker placements. Wrappers are untimed and only clip; each <video> is timed. */
+      .cam { position: absolute; overflow: hidden; z-index: 2; pointer-events: none; }
+      .cam video { position: absolute; display: block; }
+      /* full frame: whole take scaled to 90%, bottom edge on the frame edge */
+      #cam-full { left: 0; top: 0; width: 1920px; height: 1080px; }
+      #cam-full video { left: 96px; top: 108px; width: 1728px; height: 972px; }
+      /* tall PiP: a 9:15 crop of the same take, inside the 3px frame drawn by the slide */
+      #cam-tall { left: 1423px; top: 165px; width: 444px; height: 750px; border-radius: 33px; }
+      #cam-tall video { left: -882px; top: -86px; width: 2208px; height: 1242px; }
+      /* corner PiP: head-and-shoulders square */
+      #cam-corner { left: 1560px; top: 762px; width: 257px; height: 258px; border-radius: 10px; }
+      #cam-corner video { left: -467px; top: -38px; width: 1190px; height: 670px; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="44" data-width="1920" data-height="1080">
+      <div id="cyc"></div>
+
+      <!-- Slides: hard cuts in and out, exactly like the reference -->
+      <div id="split" data-composition-id="split" data-composition-src="compositions/split.html"
+           data-start="4" data-duration="8" data-track-index="1" data-track-kind="graphics"
+           data-width="1920" data-height="1080" style="z-index:1"></div>
+      <div id="section" data-composition-id="section" data-composition-src="compositions/section.html"
+           data-start="15.5" data-duration="4.5" data-track-index="1" data-track-kind="graphics"
+           data-width="1920" data-height="1080" style="z-index:1"></div>
+      <div id="code" data-composition-id="code" data-composition-src="compositions/code.html"
+           data-start="20" data-duration="7" data-track-index="1" data-track-kind="graphics"
+           data-width="1920" data-height="1080" style="z-index:1"></div>
+      <div id="focus" data-composition-id="focus" data-composition-src="compositions/focus.html"
+           data-start="30.5" data-duration="10.5" data-track-index="1" data-track-kind="graphics"
+           data-width="1920" data-height="1080" style="z-index:1"></div>
+
+      <!-- The speaker: one keyed take, cut to a new in-point at every layout change -->
+      <div class="cam" id="cam-full" data-layout-allow-overflow>
+        <video id="sp-open" class="clip" src="assets/video/speaker-keyed.webm" muted playsinline
+               data-start="0" data-duration="4" data-media-start="0" data-track-index="2"></video>
+        <video id="sp-bridge1" class="clip" src="assets/video/speaker-keyed.webm" muted playsinline
+               data-start="12" data-duration="3.5" data-media-start="12" data-track-index="2"></video>
+        <video id="sp-bridge2" class="clip" src="assets/video/speaker-keyed.webm" muted playsinline
+               data-start="27" data-duration="3.5" data-media-start="7" data-track-index="2"></video>
+        <video id="sp-close" class="clip" src="assets/video/speaker-keyed.webm" muted playsinline
+               data-start="41" data-duration="3" data-media-start="11" data-track-index="2"></video>
+      </div>
+      <div class="cam" id="cam-tall" data-layout-allow-overflow>
+        <video id="sp-tall1" class="clip" src="assets/video/speaker-keyed.webm" muted playsinline
+               data-start="4" data-duration="8" data-media-start="4" data-track-index="3"></video>
+        <video id="sp-tall2" class="clip" src="assets/video/speaker-keyed.webm" muted playsinline
+               data-start="15.5" data-duration="4.5" data-media-start="0.5" data-track-index="3"></video>
+      </div>
+      <div class="cam" id="cam-corner" data-layout-allow-overflow>
+        <video id="sp-corner" class="clip" src="assets/video/speaker-keyed.webm" muted playsinline
+               data-start="30.5" data-duration="10.5" data-media-start="5" data-track-index="3"></video>
+      </div>
+
+      <!-- Always on, never animated -->
+      <div id="lowerthird" data-composition-id="lowerthird" data-composition-src="compositions/lowerthird.html"
+           data-start="0" data-duration="44" data-track-index="4" data-track-kind="graphics"
+           data-width="1920" data-height="1080" data-no-timeline style="z-index:3"></div>
+    </div>
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>

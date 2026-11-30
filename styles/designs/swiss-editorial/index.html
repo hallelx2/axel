@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three ways to wire agents</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=JetBrains+Mono:wght@400;500&display=block" rel="stylesheet">
+<style>
+:root{
+  --paper:#F1F1EE;
+  --ink:#121212;
+  --ink-2:#4A4A48;
+  --hair:rgba(18,18,18,.075);
+  --rule:#121212;
+  --signal:#E5391A;          /* vermilion */
+  --letterbox:#161616;
+  --display:"Archivo", "Helvetica Neue", Helvetica, sans-serif;
+  --mono:"JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  /* grid: 12 cols, 72 margin, 126 col, 24 gutter */
+  --m:72px; --col:126px; --gut:24px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--letterbox)}
+body{cursor:pointer;-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision}
+#viewport{position:fixed;inset:0;display:grid;place-items:center}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;
+  transform-origin:0 0;background:var(--paper);overflow:hidden;color:var(--ink)}
+#stage:focus-visible{outline:4px solid var(--signal);outline-offset:-4px}
+.abs{position:absolute}
+
+/* column guides */
+#guides{position:absolute;inset:0;pointer-events:none}
+#guides i{position:absolute;top:0;bottom:0;width:1px;background:var(--hair)}
+
+/* header strip */
+.hdr{position:absolute;top:64px;left:72px;right:72px;height:1px;background:var(--rule);transform-origin:0 50%}
+.hlabel{position:absolute;top:80px;font:500 16px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink);white-space:nowrap}
+
+/* title */
+#title{position:absolute;left:66px;top:116px;font-family:var(--display);font-weight:800;
+  font-variation-settings:"wdth" 78;font-size:176px;line-height:.86;letter-spacing:-.035em;color:var(--ink);white-space:nowrap}
+#title .line{display:block;overflow:hidden;padding:0 .1em .24em 0;margin-bottom:-.24em}
+#title .l2{margin-left:300px}
+#title .line span{display:inline-block;will-change:transform}
+#title .sig{color:var(--signal)}
+
+/* vermilion field behind the presenter */
+#field{position:absolute;left:1122px;top:480px;width:798px;height:600px;background:var(--signal);transform-origin:50% 100%}
+
+/* presenter */
+#pres{position:absolute;inset:0;clip-path:inset(0 0 0 1122px);pointer-events:none}
+#video{position:absolute;left:759px;top:40px;width:1242px;height:1242px;
+  filter:drop-shadow(-22px 18px 26px rgba(40,6,0,.30)) contrast(1.04) saturate(.96)}
+
+/* section rule + index */
+.irow{position:absolute;top:480px;height:2px}
+.irow .base{position:absolute;inset:0;background:var(--rule);transform-origin:0 50%;height:1px}
+.irow .fill{position:absolute;left:0;top:-1px;height:4px;width:100%;background:var(--signal);transform-origin:0 50%}
+.ilabel{position:absolute;top:498px;font:500 16px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.ilabel b{font-weight:500;color:var(--ink-2);margin-right:10px}
+
+/* big numeral */
+#numMask{position:absolute;left:66px;top:548px;width:300px;height:210px;overflow:hidden}
+#numStack{position:absolute;left:0;top:0}
+#numStack div{height:210px;font-family:var(--display);font-weight:800;font-variation-settings:"wdth" 72;
+  font-size:250px;line-height:210px;letter-spacing:-.045em;color:var(--ink);font-feature-settings:"tnum" 1}
+.pname{position:absolute;left:72px;top:786px;width:276px}
+.pname h2{font-family:var(--display);font-weight:650;font-variation-settings:"wdth" 92;font-size:40px;line-height:1.05;letter-spacing:-.015em}
+.pname p{margin-top:14px;font-family:var(--display);font-weight:400;font-variation-settings:"wdth" 100;font-size:22px;line-height:1.3;color:var(--ink-2)}
+
+/* diagram plate */
+#plate{position:absolute;left:372px;top:528px;width:726px;height:420px;overflow:visible}
+#plate text{font-family:var(--mono);font-weight:500;font-size:16px;letter-spacing:.08em;fill:var(--ink)}
+#plate .small{font-size:13px;fill:var(--ink-2)}
+
+/* lower third */
+#lt{position:absolute;left:72px;top:968px;width:726px;height:80px}
+#lt .r{position:absolute;left:0;top:0;width:100%;height:1px;background:var(--rule);transform-origin:0 50%}
+#lt .sq{position:absolute;left:0;top:28px;width:18px;height:18px;background:var(--signal)}
+#lt .nm{position:absolute;left:36px;top:18px;font-family:var(--display);font-weight:650;font-variation-settings:"wdth" 96;font-size:34px;line-height:1;letter-spacing:-.01em;white-space:nowrap}
+#lt .rl{position:absolute;left:36px;top:60px;font:500 15px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2);white-space:nowrap}
+
+/* registration marks */
+.reg{position:absolute;width:15px;height:15px;margin:-7px 0 0 -7px}
+.reg:before,.reg:after{content:"";position:absolute;background:var(--ink)}
+.reg:before{left:7px;top:0;width:1px;height:15px}
+.reg:after{top:7px;left:0;height:1px;width:15px}
+
+@media (prefers-reduced-motion: reduce){ /* scene is clock-driven; nothing runs on its own */ }
+</style>
+</head>
+<body>
+<div id="viewport">
+<div id="stage" tabindex="0" role="button" aria-label="Play the scene: Three ways to wire agents">
+  <div id="guides" aria-hidden="true"></div>
+
+  <div id="field"></div>
+
+  <div class="hdr" id="hdr"></div>
+  <div class="hlabel" id="h1" style="left:72px">Wiring agents</div>
+  <div class="hlabel" id="h2" style="left:672px">Three patterns</div>
+  <div class="hlabel" id="h3" style="left:972px">Fig. 01—03</div>
+  <div class="hlabel" id="h4" style="right:72px;text-align:right">00:00.00</div>
+
+  <h1 id="title" aria-label="Three ways to wire agents">
+    <span class="line"><span id="tl1">Three ways</span></span>
+    <span class="line l2"><span id="tl2">to wire <span class="sig">agents</span></span></span>
+  </h1>
+
+  <div id="pres"><video id="video" preload="auto" playsinline poster="speaker-1.png"></video></div>
+
+  <!-- index row -->
+  <div class="irow" id="ir0" style="left:72px;width:276px"><div class="base"></div><div class="fill"></div></div>
+  <div class="irow" id="ir1" style="left:372px;width:276px"><div class="base"></div><div class="fill"></div></div>
+  <div class="irow" id="ir2" style="left:672px;width:426px"><div class="base"></div><div class="fill"></div></div>
+  <div class="ilabel" id="il0" style="left:72px"><b>01</b>Sequential</div>
+  <div class="ilabel" id="il1" style="left:372px"><b>02</b>Parallel</div>
+  <div class="ilabel" id="il2" style="left:672px"><b>03</b>Hierarchical</div>
+
+  <div id="numMask"><div id="numStack"><div>01</div><div>02</div><div>03</div></div></div>
+
+  <div class="pname" id="pn0"><h2>Sequential</h2><p>Models chained in a pipeline</p></div>
+  <div class="pname" id="pn1"><h2>Parallel</h2><p>Several at once, merged</p></div>
+  <div class="pname" id="pn2"><h2>Hierarchical</h2><p>A router picks the specialist</p></div>
+
+  <svg id="plate" viewBox="0 0 726 420" aria-hidden="true"></svg>
+
+  <div class="reg" id="rg0" style="left:372px;top:528px"></div>
+  <div class="reg" id="rg1" style="left:1098px;top:528px"></div>
+  <div class="reg" id="rg2" style="left:372px;top:948px"></div>
+  <div class="reg" id="rg3" style="left:1098px;top:948px"></div>
+
+  <div id="lt">
+    <div class="r"></div><div class="sq"></div>
+    <div class="nm">Halleluyah</div>
+    <div class="rl">Agents Engineering</div>
+  </div>
+</div>
+</div>
+
+<script>
+(() => {
+"use strict";
+/* ---------- timing (seconds, from the voice) ---------- */
+const T_TITLE = 0.12, T_SEQ = 1.41, T_PAR = 3.58, T_HIE = 6.23, T_PICK = 8.47, T_END = 9.8;
+const STARTS = [T_SEQ, T_PAR, T_HIE];
+
+/* ---------- maths ---------- */
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const prog = (t, t0, d) => clamp((t - t0) / d);
+const easeOut = p => 1 - Math.pow(1 - p, 3);
+const easeIn = p => p * p * p;
+const easeInOut = p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+const lerp = (a, b, p) => a + (b - a) * p;
+/* critically-damped-ish spring, settles in ~0.45 s */
+function spring(tau, w = 15, z = .68) {
+  if (tau <= 0) return 0;
+  const wd = w * Math.sqrt(1 - z * z);
+  return 1 - Math.exp(-z * w * tau) * (Math.cos(wd * tau) + (z * w / wd) * Math.sin(wd * tau));
+}
+
+/* ---------- DOM ---------- */
+const $ = id => document.getElementById(id);
+const stage = $("stage"), video = $("video"), plate = $("plate");
+const NS = "http://www.w3.org/2000/svg";
+const INK = "#121212", SIG = "#E5391A", PAPER = "#F1F1EE";
+
+/* column guides */
+(() => {
+  const g = $("guides");
+  for (let i = 0; i < 12; i++) {
+    const x0 = 72 + i * 150;
+    for (const x of [x0, x0 + 126]) { const e = document.createElement("i"); e.style.left = x + "px"; g.appendChild(e); }
+  }
+})();
+
+/* stage scale: letterbox, never crop */
+function fit() {
+  const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+  stage.style.transform = `translate(${-960 * s}px, ${-540 * s}px) scale(${s})`;
+}
+addEventListener("resize", fit); fit();
+
+/* ---------- SVG builders ---------- */
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  (parent || plate).appendChild(e);
+  return e;
+}
+/* An animated item: a rule (draws on), a node (springs in), a label (rises in). */
+function mkGroup() { return el("g", {}); }
+
+function rule(g, d, t0, dur = .42) {
+  const p = el("path", { d, fill: "none", stroke: INK, "stroke-width": 1.5, pathLength: 1, "stroke-dasharray": "1 1", "stroke-dashoffset": 1, "stroke-linecap": "square" }, g);
+  return { kind: "rule", e: p, t0, dur };
+}
+function arrow(g, x, y, t0, dir = "r") {
+  const r = { r: 0, d: 90, l: 180, u: -90 }[dir];
+  const e = el("path", { d: "M-9,-5 L0,0 L-9,5", fill: "none", stroke: INK, "stroke-width": 1.5, "stroke-linejoin": "miter" }, g);
+  return { kind: "pop", e, t0, x, y, rot: r };
+}
+function dot(g, x, y, t0, r = 7) {
+  const e = el("circle", { cx: 0, cy: 0, r, fill: INK }, g);
+  return { kind: "node", e, t0, x, y };
+}
+function ringNode(g, x, y, t0, label, r = 32) {
+  const gg = el("g", {}, g);
+  const c = el("circle", { cx: 0, cy: 0, r, fill: PAPER, stroke: INK, "stroke-width": 1.5 }, gg);
+  const tx = el("text", { x: 0, y: 6, "text-anchor": "middle" }, gg); tx.textContent = label;
+  return { kind: "node", e: gg, t0, x, y, shape: c, text: tx };
+}
+function squareNode(g, x, y, t0, label, s = 60) {
+  const gg = el("g", {}, g);
+  const c = el("rect", { x: -s / 2, y: -s / 2, width: s, height: s, fill: PAPER, stroke: INK, "stroke-width": 1.5 }, gg);
+  const tx = el("text", { x: 0, y: 6, "text-anchor": "middle" }, gg); tx.textContent = label;
+  return { kind: "node", e: gg, t0, x, y, shape: c, text: tx };
+}
+function diamondNode(g, x, y, t0, s = 46) {
+  const gg = el("g", {}, g);
+  const c = el("rect", { x: -s / 2, y: -s / 2, width: s, height: s, fill: INK, stroke: INK, "stroke-width": 1.5, transform: "rotate(45)" }, gg);
+  return { kind: "node", e: gg, t0, x, y, shape: c };
+}
+function label(g, x, y, t0, txt, anchor = "middle", cls = "") {
+  const e = el("text", { x: 0, y: 0, "text-anchor": anchor, class: cls }, g); e.textContent = txt.toUpperCase();
+  return { kind: "label", e, t0, x, y };
+}
+function tick(g, x, y, t0) { /* small leader tick from node to label */
+  const e = el("path", { d: "M0,0 L0,10", stroke: INK, "stroke-width": 1, fill: "none" }, g);
+  return { kind: "label", e, t0, x, y };
+}
+
+/* ---------- pattern 01 · sequential ---------- */
+const P = [];
+{
+  const g = mkGroup(), t = T_SEQ, Y = 190, items = [];
+  const X = [24, 250, 476, 702];
+  items.push(dot(g, X[0], Y, t + .00));
+  items.push(label(g, X[0], Y + 52, t + .08, "Input", "start"));
+  items.push(rule(g, `M${X[0] + 12},${Y} H${X[1] - 40}`, t + .10));
+  items.push(arrow(g, X[1] - 38, Y, t + .40));
+  items.push(ringNode(g, X[1], Y, t + .30, "LLM"));
+  items.push(rule(g, `M${X[1] + 40},${Y} H${X[2] - 40}`, t + .42));
+  items.push(arrow(g, X[2] - 38, Y, t + .72));
+  items.push(ringNode(g, X[2], Y, t + .62, "LLM"));
+  items.push(rule(g, `M${X[2] + 40},${Y} H${X[3] - 12}`, t + .74));
+  items.push(arrow(g, X[3] - 12, Y, t + 1.04));
+  items.push(dot(g, X[3], Y, t + .98));
+  items.push(label(g, X[3], Y + 52, t + .98, "Output", "end"));
+  items.push(label(g, X[1], Y + 64, t + .42, "Step 1", "middle", "small"));
+  items.push(label(g, X[2], Y + 64, t + .74, "Step 2", "middle", "small"));
+  /* dimension line under the chain: the engineering-plate touch */
+  items.push(rule(g, `M${X[0]},${Y + 120} H${X[3]}`, t + .62, .42));
+  items.push(rule(g, `M${X[0]},${Y + 112} V${Y + 128}`, t + .6, .2));
+  items.push(rule(g, `M${X[3]},${Y + 112} V${Y + 128}`, t + .98, .2));
+  items.push(label(g, 363, Y + 150, t + .86, "one model at a time", "middle", "small"));
+  const pathD = `M${X[0]},${Y} H${X[3]}`;
+  const track = el("path", { d: pathD, fill: "none", stroke: "none" }, g);
+  const tail = el("path", { d: "", fill: "none", stroke: SIG, "stroke-width": 3, "stroke-linecap": "round" }, g);
+  const pulse = el("circle", { r: 8, fill: SIG }, g);
+  P.push({ g, items, start: t, end: T_PAR, X, Y, track, tail, pulse });
+}
+/* ---------- pattern 02 · parallel ---------- */
+{
+  const g = mkGroup(), t = T_PAR, items = [];
+  const Yc = 190, Ys = [64, 190, 316], xIn = 24, xBus = 130, xM = 300, xBus2 = 440, xAgg = 540, xOut = 702;
+  items.push(dot(g, xIn, Yc, t));
+  items.push(label(g, xIn, Yc + 52, t + 0.05, "Input", "start"));
+  items.push(rule(g, `M${xIn + 12},${Yc} H${xBus}`, t + 0.05, .25));
+  items.push(rule(g, `M${xBus},${Yc} V${Ys[0]}`, t + 0.20, .3));
+  items.push(rule(g, `M${xBus},${Yc} V${Ys[2]}`, t + 0.20, .3));
+  Ys.forEach((y, i) => {
+    items.push(rule(g, `M${xBus},${y} H${xM - 40}`, t + 0.33 + i * .05, .3));
+    items.push(arrow(g, xM - 38, y, t + 0.48 + i * .05));
+    items.push(ringNode(g, xM, y, t + 0.40 + i * .06, "LLM"));
+    items.push(rule(g, `M${xM + 32},${y} H${xBus2}`, t + 0.59 + i * .05, .3));
+  });
+  items.push(rule(g, `M${xBus2},${Ys[0]} V${Ys[2]}`, t + 0.73, .3));
+  items.push(rule(g, `M${xBus2},${Yc} H${xAgg - 34}`, t + 0.85, .2));
+  items.push(arrow(g, xAgg - 32, Yc, t + 0.92));
+  const agg = squareNode(g, xAgg, Yc, t + 0.87, "AGG", 60); items.push(agg);
+  items.push(label(g, xAgg, Yc + 64, t + 0.94, "Aggregator"));
+  items.push(rule(g, `M${xAgg + 30},${Yc} H${xOut - 12}`, t + 0.98, .25));
+  items.push(arrow(g, xOut - 12, Yc, t + 1.10));
+  items.push(dot(g, xOut, Yc, t + 1.08));
+  items.push(label(g, xOut, Yc + 52, t + 1.13, "Output", "end"));
+  items.push(label(g, xM, Ys[2] + 70, t + 0.65, "at once", "middle", "small"));
+  const tracks = Ys.map(y => el("path", { d: `M${xIn},${Yc} H${xBus} V${y} H${xBus2} V${Yc} H${xOut}`, fill: "none", stroke: "none" }, g));
+  const pulses = Ys.map(() => el("circle", { r: 8, fill: SIG }, g));
+  P.push({ g, items, start: t, end: T_HIE, tracks, pulses, agg, xAgg, Yc });
+}
+/* ---------- pattern 03 · hierarchical ---------- */
+{
+  const g = mkGroup(), t = T_HIE, items = [];
+  const xR = 363, yIn = 6, yR = 96, yBus = 176, yS = 262, XS = [84, 270, 456, 642];
+  items.push(dot(g, xR, yIn + 6, t));
+  items.push(label(g, xR + 22, yIn + 12, t + 0.05, "Input", "start"));
+  items.push(rule(g, `M${xR},${yIn + 18} V${yR - 34}`, t + 0.05, .25));
+  items.push(arrow(g, xR, yR - 33, t + 0.18, "d"));
+  const router = diamondNode(g, xR, yR, t + 0.13); items.push(router);
+  items.push(label(g, xR + 50, yR + 6, t + 0.20, "Router", "start"));
+  items.push(rule(g, `M${xR},${yR + 33} V${yBus}`, t + 0.24, .25));
+  items.push(rule(g, `M${xR},${yBus} H${XS[0]}`, t + 0.35, .35));
+  items.push(rule(g, `M${xR},${yBus} H${XS[3]}`, t + 0.35, .35));
+  const specs = [], slabels = [];
+  XS.forEach((x, i) => {
+    items.push(rule(g, `M${x},${yBus} V${yS - 30}`, t + 0.52 + i * .06, .22));
+    const n = squareNode(g, x, yS, t + 0.59 + i * .07, "S" + (i + 1), 56); items.push(n); specs.push(n);
+    const sl = label(g, x, yS + 62, t + 0.64 + i * .07, "Specialist"); items.push(sl); slabels.push(sl);
+  });
+  /* chosen route (drawn in signal colour on the pick) */
+  const CH = 2;
+  const chosen = el("path", { d: `M${xR},${yR + 33} V${yBus} H${XS[CH]} V${yS - 30}`, fill: "none", stroke: SIG, "stroke-width": 4, pathLength: 1, "stroke-dasharray": "1 1", "stroke-dashoffset": 1, "stroke-linecap": "square" }, g);
+  const chosenTag = el("g", {}, g);
+  const tagR = el("rect", { x: -44, y: -14, width: 88, height: 28, fill: SIG }, chosenTag);
+  const tagT = el("text", { x: 0, y: 6, "text-anchor": "middle", fill: PAPER, style: `fill:${PAPER}` }, chosenTag); tagT.textContent = "CHOSEN";
+  const pulse = el("circle", { r: 8, fill: SIG }, g);
+  const inTrack = el("path", { d: `M${xR},${yIn + 6} V${yR}`, fill: "none", stroke: "none" }, g);
+  P.push({ g, items, start: t, end: T_END + 1, specs, slabels, router, chosen, chosenTag, CH, XS, yS, pulse, inTrack });
+}
+
+/* ---------- per-item renderer ---------- */
+function drawItem(it, t) {
+  if (it.kind === "rule") {
+    const p = easeInOut(prog(t, it.t0, it.dur));
+    it.e.setAttribute("stroke-dashoffset", (1 - p).toFixed(4));
+    it.e.style.opacity = p > 0 ? 1 : 0;
+  } else if (it.kind === "node" || it.kind === "pop") {
+    const s = spring(t - it.t0);
+    const o = easeOut(prog(t, it.t0, .18));
+    const rot = it.rot ? ` rotate(${it.rot})` : "";
+    it.e.setAttribute("transform", `translate(${it.x},${it.y}) scale(${Math.max(0, s).toFixed(4)})${rot}`);
+    it.e.style.opacity = o;
+  } else if (it.kind === "label") {
+    const p = easeOut(prog(t, it.t0, .38));
+    it.e.setAttribute("transform", `translate(${it.x},${(it.y + 10 * (1 - p)).toFixed(2)})`);
+    it.e.style.opacity = p;
+  }
+}
+
+/* pattern visibility: holds until the next pattern, exits upward (ease-in, 0.3 s) */
+function groupState(pat, t) {
+  if (t < pat.start - .001) return { o: 0, y: 0 };
+  const out = easeIn(prog(t, pat.end - .32, .32));
+  return { o: 1 - out, y: -14 * out };
+}
+
+/* ---------- elements ---------- */
+const tl1 = $("tl1"), tl2 = $("tl2"), title = $("title");
+const field = $("field"), hdr = $("hdr");
+const hl = [$("h1"), $("h2"), $("h3"), $("h4")];
+const irows = [0, 1, 2].map(i => $("ir" + i)), ilabels = [0, 1, 2].map(i => $("il" + i));
+const numStack = $("numStack"), pnames = [0, 1, 2].map(i => $("pn" + i));
+const regs = [0, 1, 2, 3].map(i => $("rg" + i));
+const lt = $("lt"), ltR = lt.querySelector(".r"), ltSq = lt.querySelector(".sq"), ltNm = lt.querySelector(".nm"), ltRl = lt.querySelector(".rl");
+let mode = "poster"; // poster | play | frame
+
+function tc(t) {
+  const s = Math.floor(t), f = Math.floor((t - s) * 100);
+  return `00:${String(s).padStart(2, "0")}.${String(f).padStart(2, "0")}`;
+}
+
+/* ---------- the one render function: everything is f(t) ---------- */
+function render(t) {
+  /* paper furniture */
+  const hp = easeInOut(prog(t, 0, .7));
+  hdr.style.transform = `scaleX(${hp})`;
+  hl.forEach((e, i) => { const p = easeOut(prog(t, .1 + i * .05, .4)); e.style.opacity = p; e.style.transform = `translateY(${6 * (1 - p)}px)`; });
+  hl[3].textContent = mode === "poster" ? "Click or space — play" : tc(t);
+
+  /* vermilion field rises from the floor */
+  const fp = spring(t - .02, 11, .8);
+  field.style.transform = `scaleY(${clamp(fp, 0, 1.02)})`;
+
+  /* title: lines rise out of their own masks, with a slow drift (parallax vs presenter) */
+  const a1 = spring(t - T_TITLE, 13, .74), a2 = spring(t - T_TITLE - .1, 13, .74);
+  tl1.style.transform = `translateY(${(1 - a1) * 105}%)`;
+  tl2.style.transform = `translateY(${(1 - a2) * 105}%)`;
+  title.style.transform = `translateX(${(-1.1 * t).toFixed(2)}px)`;
+
+  /* presenter: tiny counter-drift for depth */
+  video.style.transform = `translateX(${(.55 * t).toFixed(2)}px)`;
+
+  /* index row */
+  irows.forEach((r, i) => {
+    const b = easeInOut(prog(t, .9 + i * .08, .5));
+    r.querySelector(".base").style.transform = `scaleX(${b})`;
+    const s0 = STARTS[i], s1 = i < 2 ? STARTS[i + 1] : T_END;
+    const f = prog(t, s0, s1 - s0);
+    const fill = r.querySelector(".fill");
+    fill.style.transform = `scaleX(${f})`;
+    fill.style.background = t >= s1 ? INK : SIG;
+    fill.style.height = t >= s1 ? "2px" : "4px";
+    fill.style.top = t >= s1 ? "0px" : "-1px";
+    const lp = easeOut(prog(t, 1.0 + i * .08, .4));
+    const active = t >= s0 && t < s1;
+    ilabels[i].style.opacity = lp * (t < s0 ? .55 : 1);
+    ilabels[i].style.transform = `translateY(${6 * (1 - lp)}px)`;
+    ilabels[i].querySelector("b").style.color = active ? SIG : "";
+  });
+
+  /* big numeral: rolls 01 → 02 → 03 */
+  const n0 = spring(t - T_SEQ, 13, .8), n1 = spring(t - T_PAR, 13, .8), n2 = spring(t - T_HIE, 13, .8);
+  numStack.style.transform = `translateY(${(210 * (1 - n0) - 210 * n1 - 210 * n2).toFixed(2)}px)`;
+
+  /* pattern names */
+  pnames.forEach((e, i) => {
+    const s0 = STARTS[i], s1 = i < 2 ? STARTS[i + 1] : T_END + 9;
+    const pin = easeOut(prog(t, s0 + .06, .4)), pout = easeIn(prog(t, s1 - .28, .28));
+    const h = e.querySelector("h2"), p = e.querySelector("p");
+    const pin2 = easeOut(prog(t, s0 + .16, .4));
+    h.style.opacity = pin * (1 - pout); h.style.transform = `translateY(${16 * (1 - pin) - 10 * pout}px)`;
+    p.style.opacity = pin2 * (1 - pout); p.style.transform = `translateY(${16 * (1 - pin2) - 10 * pout}px)`;
+  });
+
+  /* registration marks */
+  regs.forEach((e, i) => { const p = easeOut(prog(t, 1.2 + i * .05, .35)); e.style.opacity = p; e.style.transform = `rotate(${90 * (1 - p)}deg)`; });
+
+  /* diagrams */
+  P.forEach((pat, k) => {
+    const gs = groupState(pat, t);
+    pat.g.style.opacity = gs.o;
+    pat.g.setAttribute("transform", `translate(0,${gs.y.toFixed(2)})`);
+    pat.g.style.display = gs.o <= 0.001 ? "none" : "";
+    if (gs.o <= .001) return;
+    pat.items.forEach(it => drawItem(it, t));
+  });
+
+  /* 01 · a pulse travels the chain, twice */
+  {
+    const p = P[0], t0 = T_SEQ + 1.05, per = 1.0;
+    const live = t >= t0 && t < p.end - .3;
+    const ph = live ? ((t - t0) / per) % 1 : 0;
+    const L = p.track.getTotalLength(), pt = p.track.getPointAtLength(ph * L);
+    const fade = live ? clamp(ph / .06) * clamp((1 - ph) / .06) : 0;
+    p.pulse.setAttribute("cx", pt.x); p.pulse.setAttribute("cy", pt.y); p.pulse.style.opacity = fade;
+    const tx = Math.max(p.X[0], pt.x - 70);
+    p.tail.setAttribute("d", `M${tx},${p.Y} H${pt.x}`); p.tail.style.opacity = fade * .9;
+    /* nodes light as the pulse passes */
+    p.items.filter(i => i.shape).forEach(n => {
+      const near = live ? clamp(1 - Math.abs(pt.x - n.x) / 46) : 0;
+      n.shape.setAttribute("stroke", near > .05 ? SIG : INK);
+      n.shape.setAttribute("stroke-width", 1.5 + 2 * near);
+    });
+  }
+  /* 02 · three pulses fan out together and merge at the aggregator */
+  {
+    const p = P[1], t0 = T_PAR + 1.3, dur = 1.15;
+    const live = t >= t0 && t < p.end - .3;
+    const ph = live ? clamp((t - t0) / dur) : 0;
+    const e = easeInOut(ph);
+    p.tracks.forEach((tr, i) => {
+      const L = tr.getTotalLength(), pt = tr.getPointAtLength(e * L);
+      p.pulses[i].setAttribute("cx", pt.x); p.pulses[i].setAttribute("cy", pt.y);
+      p.pulses[i].style.opacity = live ? clamp(ph / .05) * clamp((1 - ph) / .05) * (i === 1 || pt.x < p.xAgg - 40 ? 1 : 0) : 0;
+    });
+    const hit = live ? clamp(1 - Math.abs(ph - .66) / .2) : 0;
+    p.agg.shape.setAttribute("fill", hit > .5 ? SIG : PAPER);
+    p.agg.shape.setAttribute("stroke", hit > .05 ? SIG : INK);
+    p.agg.text.style.fill = hit > .5 ? PAPER : INK;
+  }
+  /* 03 · input reaches the router; on "specialist" the router's choice lights and holds */
+  {
+    const p = P[2];
+    const pi = prog(t, T_HIE + .85, .6);
+    const L = p.inTrack.getTotalLength(), pt = p.inTrack.getPointAtLength(easeInOut(pi) * L);
+    p.pulse.setAttribute("cx", pt.x); p.pulse.setAttribute("cy", pt.y);
+    p.pulse.style.opacity = pi > 0 && pi < 1 ? clamp(pi / .1) * clamp((1 - pi) / .1) : 0;
+    /* router "thinking": a scan across the four specialists before the pick */
+    const scanT = prog(t, T_HIE + 1.4, T_PICK - (T_HIE + 1.4));
+    const pickP = easeInOut(prog(t, T_PICK, .42));
+    const picked = spring(t - T_PICK - .3, 14, .72);
+    p.router.shape.setAttribute("fill", pickP > 0 ? SIG : INK);
+    p.router.shape.setAttribute("stroke", pickP > 0 ? SIG : INK);
+    p.specs.forEach((n, i) => {
+      const scanning = scanT > 0 && scanT < 1 && pickP === 0 ? clamp(1 - Math.abs(scanT * 4 - .5 - i) / .7) : 0;
+      const isCh = i === p.CH;
+      const chosenFill = isCh ? clamp(picked) : 0;
+      n.shape.setAttribute("fill", chosenFill > .5 ? SIG : PAPER);
+      n.shape.setAttribute("stroke", chosenFill > .05 || scanning > .05 ? SIG : INK);
+      n.shape.setAttribute("stroke-width", 1.5 + 2.5 * Math.max(scanning, chosenFill));
+      n.text.style.fill = chosenFill > .5 ? PAPER : INK;
+      const dim = isCh ? 1 : 1 - .62 * easeOut(prog(t, T_PICK + .2, .4));
+      n.e.style.opacity = (+n.e.style.opacity || 0) * dim;
+      const sl = p.slabels[i].e; sl.style.opacity = (+sl.style.opacity || 0) * dim;
+      sl.style.fill = isCh && chosenFill > .5 ? SIG : "";
+    });
+    p.chosen.setAttribute("stroke-dashoffset", (1 - pickP).toFixed(4));
+    p.chosen.style.opacity = pickP > 0 ? 1 : 0;
+    const tg = spring(t - T_PICK - .45, 14, .7);
+    p.chosenTag.setAttribute("transform", `translate(${p.XS[p.CH]},${p.yS + 104}) scale(${Math.max(0, tg)})`);
+    p.chosenTag.style.opacity = easeOut(prog(t, T_PICK + .45, .15));
+  }
+
+  /* lower third */
+  const lr = easeInOut(prog(t, .35, .6));
+  ltR.style.transform = `scaleX(${lr})`;
+  const lq = spring(t - .55, 15, .7); ltSq.style.transform = `scale(${Math.max(0, lq)})`;
+  const ln = easeOut(prog(t, .62, .45)), lrl = easeOut(prog(t, .72, .45));
+  ltNm.style.opacity = ln; ltNm.style.transform = `translateY(${12 * (1 - ln)}px)`;
+  ltRl.style.opacity = lrl; ltRl.style.transform = `translateY(${12 * (1 - lrl)}px)`;
+}
+
+/* ---------- clock ---------- */
+const params = new URLSearchParams(location.search);
+const fixedT = params.has("t") ? Math.max(0, parseFloat(params.get("t")) || 0) : null;
+
+function loop() { render(video.currentTime || 0); requestAnimationFrame(loop); }
+
+function seekTo(t) {
+  return new Promise(res => {
+    const go = () => {
+      const target = Math.min(t, (video.duration || T_END) - 0.001);
+      const check = () => {
+        if (Math.abs(video.currentTime - target) < 0.002 && video.readyState >= 2) { res(); return; }
+        video.addEventListener("seeked", () => requestAnimationFrame(check), { once: true });
+        video.currentTime = target;
+      };
+      check();
+    };
+    if (video.readyState >= 1) go(); else video.addEventListener("loadedmetadata", go, { once: true });
+  });
+}
+
+/* Load the clip into memory so every seek is exact, even on servers without
+   byte-range support; fall back to the file itself (e.g. opened from disk). */
+const SRC = "speaker.webm";
+function loadVideo() {
+  return fetch(SRC).then(r => { if (!r.ok) throw 0; return r.blob(); })
+    .then(b => { video.src = URL.createObjectURL(b); })
+    .catch(() => { video.src = SRC; });
+}
+
+video.muted = true;
+loadVideo().then(start);
+function start() {
+if (fixedT !== null) {
+  mode = "frame";
+  render(fixedT);
+  Promise.all([seekTo(fixedT), document.fonts.ready]).then(() => {
+    render(video.currentTime);
+    document.documentElement.dataset.ready = "1";
+    requestAnimationFrame(loop);
+  });
+} else {
+  /* poster: the composed final frame, waiting for a click */
+  seekTo(9.6).then(() => { document.documentElement.dataset.ready = "1"; });
+  requestAnimationFrame(loop);
+  const play = () => {
+    mode = "play";
+    video.pause();
+    video.currentTime = 0;
+    video.muted = false;
+    video.play().catch(() => { video.muted = true; video.play(); });
+  };
+  stage.addEventListener("click", play);
+  addEventListener("keydown", e => { if (e.code === "Space" || e.key === " ") { e.preventDefault(); play(); } });
+  stage.focus({ preventScroll: true });
+}
+}
+})();
+</script>
+</body>
+</html>

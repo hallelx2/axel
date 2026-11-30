@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Three ways to wire agents</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=block" rel="stylesheet">
+<style>
+:root{
+  /* surfaces */
+  --letterbox:#0C0E11;
+  --ground:#E2E6EB;
+  --ground-hi:#ECEFF3;
+  --paper:#F7F8FA;
+  --t-presenter:#CFD9E4;
+  --t-title:#F3F5F8;
+  --t-dark:#171A20;
+  --t-seq:#D8E2EC;
+  --t-par:#D9E4DB;
+  --t-hier:#E0DFE9;
+  /* ink + accent */
+  --ink:#14171C;
+  --ink-2:#4C5562;
+  --ink-3:#8C95A3;
+  --accent:#F0482A;
+  /* type */
+  --display:'Bricolage Grotesque','Geist',system-ui,sans-serif;
+  --ui:'Geist',system-ui,sans-serif;
+  --mono:'Geist Mono',ui-monospace,monospace;
+  /* geometry */
+  --r:28px;
+  --pad:32px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--letterbox);overflow:hidden}
+body{cursor:pointer;-webkit-font-smoothing:antialiased;font-family:var(--ui)}
+#stage{
+  position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;
+  transform-origin:0 0;
+  background:radial-gradient(1500px 1000px at 32% 8%,var(--ground-hi),var(--ground) 70%);
+  color:var(--ink);
+}
+.tile{position:absolute;border-radius:var(--r)}
+.solid{
+  box-shadow:0 1px 2px rgba(20,23,28,.06),0 14px 34px -16px rgba(20,23,28,.22),inset 0 1px 0 rgba(255,255,255,.55);
+}
+
+/* ---------- presenter ---------- */
+.presenter{left:48px;top:48px;width:600px;height:984px;overflow:hidden;background:var(--t-presenter);isolation:isolate}
+.p-bg{position:absolute;inset:-60px;
+  background-image:radial-gradient(rgba(20,23,28,.13) 1.4px,transparent 1.6px);
+  background-size:24px 24px;}
+.p-light{position:absolute;inset:0;background:radial-gradient(520px 520px at 50% 30%,rgba(255,255,255,.55),rgba(255,255,255,0) 70%)}
+.p-num{position:absolute;left:-40px;top:-96px;font:700 640px/1 var(--display);height:1em;overflow:hidden;
+  color:rgba(255,255,255,.42);letter-spacing:-.04em}
+.p-num .col b{display:block;height:1em;font-weight:700}
+#spk{position:absolute;width:1134px;height:1134px;left:-304px;top:28px;transform-origin:604px 300px}
+.p-shade{position:absolute;left:50%;top:560px;width:760px;height:620px;margin-left:-380px;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(20,23,28,.30),rgba(20,23,28,0));}
+.nameplate{position:absolute;left:20px;right:20px;bottom:20px;height:104px;border-radius:20px;
+  background:var(--paper);display:flex;align-items:center;gap:18px;padding:0 24px;
+  box-shadow:0 1px 2px rgba(20,23,28,.08),0 18px 40px -18px rgba(20,23,28,.35),inset 0 1px 0 #fff}
+.np-mark{width:56px;height:56px;border-radius:16px;background:var(--ink);flex:none;position:relative}
+.np-mark i{position:absolute;width:10px;height:10px;border-radius:50%;background:#fff}
+.np-mark i:nth-of-type(1){left:12px;top:23px}
+.np-mark i:nth-of-type(2){left:34px;top:12px;background:var(--accent)}
+.np-mark i:nth-of-type(3){left:34px;top:34px}
+.np-mark s{position:absolute;height:2px;background:rgba(255,255,255,.55);left:20px;width:18px;transform-origin:0 50%}
+.np-mark s:nth-of-type(1){top:27px;transform:rotate(-27deg)}
+.np-mark s:nth-of-type(2){top:28px;transform:rotate(27deg)}
+.np-text{display:flex;flex-direction:column;gap:6px}
+.np-name{display:block;font:600 34px/1 var(--display);letter-spacing:-.01em}
+.np-role{display:block;font:500 14px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
+.np-live{margin-left:auto;display:flex;align-items:center;gap:8px;font:500 13px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
+.np-live i{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+
+/* ---------- title ---------- */
+.title{left:664px;top:48px;width:944px;height:220px;background:var(--t-title);overflow:hidden}
+.kicker{position:absolute;left:40px;top:36px;display:flex;align-items:center;gap:12px;
+  font:500 14px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
+.kicker i{width:10px;height:10px;border-radius:3px;background:var(--accent)}
+.ttl{position:absolute;left:40px;bottom:34px;margin:0;font:600 72px/1 var(--display);letter-spacing:-.03em;white-space:nowrap}
+.ttl .m{display:inline-block;overflow:hidden;vertical-align:bottom;padding:0 .02em 18px;margin-bottom:-18px;margin-right:.2em}
+.ttl .m:last-child{margin-right:0}
+.ttl .w{display:inline-block;position:relative}
+.wl{position:absolute;left:2px;right:2px;bottom:-10px;height:4px;border-radius:2px;background:var(--accent);transform-origin:0 50%}
+.wl::before,.wl::after{content:"";position:absolute;top:-3px;width:10px;height:10px;border-radius:50%;background:var(--accent)}
+.wl::before{left:-4px}.wl::after{right:-4px}
+
+/* ---------- counter ---------- */
+.count{left:1624px;top:48px;width:248px;height:220px;background:var(--t-dark);color:#fff;overflow:hidden}
+.ck{position:absolute;left:32px;top:36px;font:500 14px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:#9AA3B2}
+.cn{position:absolute;left:30px;top:66px;display:flex;font-variant-numeric:tabular-nums;align-items:flex-start;font:600 104px/1 var(--display);letter-spacing:-.03em}
+.c0{color:#454B57}
+.cr{display:inline-block;height:1em;overflow:hidden;color:var(--accent)}
+.crc{display:block}
+.crc b{display:block;height:1em;font-weight:600}
+.cof{font:500 32px/1 var(--display);color:#9AA3B2;margin:12px 0 0 6px;letter-spacing:0}
+.pills{position:absolute;left:32px;right:32px;bottom:32px;display:flex;gap:8px}
+.pills i{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+.pills b{display:block;height:100%;width:100%;background:var(--accent);transform-origin:0 50%;transform:scaleX(0)}
+
+/* ---------- pattern tiles ---------- */
+.ptile{perspective:2400px}
+.flip{position:absolute;inset:0;transform-style:preserve-3d}
+.face{position:absolute;inset:0;border-radius:var(--r);backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden}
+.front{background:color-mix(in srgb,var(--tint) 62%,var(--ground));}
+.front .slot{position:absolute;inset:14px;border-radius:18px;border:1.5px dashed rgba(20,23,28,.13)}
+.front .ghost{position:absolute;left:var(--pad);top:26px;font:600 112px/.9 var(--display);letter-spacing:-.03em;color:transparent;-webkit-text-stroke:1.5px rgba(20,23,28,.17)}
+.back{background:var(--tint);transform:rotateY(180deg)}
+.hd{position:absolute;left:var(--pad);top:26px;right:var(--pad)}
+.num{font:600 112px/.9 var(--display);letter-spacing:-.03em;transform-origin:0 0}
+.lbl{margin-top:22px;font:600 40px/1.05 var(--display);letter-spacing:-.01em;white-space:nowrap}
+.cap{margin-top:14px;font:500 14px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2);white-space:nowrap}
+.vlabel{position:absolute;left:30px;bottom:34px;writing-mode:vertical-rl;transform:rotate(180deg);
+  font:600 40px/1 var(--display);letter-spacing:-.01em;white-space:nowrap;opacity:0}
+.chip{position:absolute;right:var(--pad);top:34px;display:flex;align-items:center;gap:10px;height:40px;padding:0 16px;border-radius:20px;
+  background:var(--ink);color:#fff;font:500 14px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;opacity:0}
+.chip i{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.dg{position:absolute;left:0;top:0;overflow:visible}
+
+svg text{dominant-baseline:central;text-anchor:middle}
+.tl{font:500 19px var(--ui);fill:var(--ink);letter-spacing:.01em}
+.tm{font:600 18px var(--ui);fill:#fff;letter-spacing:.02em}
+.tletter{font:600 30px var(--display);fill:var(--ink)}
+.tcap{font:500 14px var(--mono);fill:var(--ink-2);letter-spacing:.1em}
+.tchosen{font:500 13px var(--mono);fill:var(--accent);letter-spacing:.12em}
+
+/* ---------- hint (outside the composition) ---------- */
+#hint{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);padding:10px 18px;border-radius:999px;
+  background:rgba(12,14,17,.78);color:#fff;font:500 13px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;
+  pointer-events:none;z-index:10}
+body.seek #hint,body.played #hint{display:none}
+@media (prefers-reduced-motion:reduce){#hint{transition:none}}
+</style>
+</head>
+<body>
+<div id="stage" role="img" aria-label="Three ways to wire agents: sequential, parallel and hierarchical, explained by Halleluyah">
+
+  <!-- presenter tile -->
+  <div class="tile solid presenter" id="presenter">
+    <div class="p-bg" id="pbg"></div>
+    <div class="p-light"></div>
+    <div class="p-num" id="pnum"><div class="col" id="pnumcol"><b>&nbsp;</b><b>1</b><b>2</b><b>3</b></div></div>
+    <div class="p-shade" id="pshade"></div>
+    <video id="spk" src="speaker.webm" poster="speaker-1.png" preload="auto" playsinline></video>
+    <div class="nameplate" id="nameplate">
+      <div class="np-mark" aria-hidden="true"><s></s><s></s><i></i><i></i><i></i></div>
+      <div class="np-text"><span class="np-name">Halleluyah</span><span class="np-role">Agents Engineering</span></div>
+      <div class="np-live"><i></i>Talk</div>
+    </div>
+  </div>
+
+  <!-- title tile -->
+  <div class="tile solid title" id="title">
+    <div class="kicker" id="kicker"><i></i>Three patterns</div>
+    <h1 class="ttl" id="ttl">
+      <span class="m"><span class="w">Three</span></span><span class="m"><span class="w">ways</span></span><span class="m"><span class="w">to</span></span><span class="m"><span class="w">wire<i class="wl" id="wl"></i></span></span><span class="m"><span class="w">agents</span></span>
+    </h1>
+  </div>
+
+  <!-- counter tile -->
+  <div class="tile solid count" id="count">
+    <div class="ck">Patterns</div>
+    <div class="cn"><span class="c0">0</span><span class="cr"><span class="crc" id="crc"><b>0</b><b>1</b><b>2</b><b>3</b></span></span><span class="cof">/3</span></div>
+    <div class="pills"><i><b></b></i><i><b></b></i><i><b></b></i></div>
+  </div>
+
+  <!-- pattern tiles -->
+  <div class="tile ptile" id="p1" style="--tint:var(--t-seq)">
+    <div class="flip">
+      <div class="face front"><div class="slot"></div><div class="ghost">01</div></div>
+      <div class="face back">
+        <div class="hd"><div class="num">01</div><div class="lbl">Sequential</div><div class="cap">Pipeline</div></div>
+        <div class="vlabel">Sequential</div>
+        <svg class="dg"></svg>
+      </div>
+    </div>
+  </div>
+  <div class="tile ptile" id="p2" style="--tint:var(--t-par)">
+    <div class="flip">
+      <div class="face front"><div class="slot"></div><div class="ghost">02</div></div>
+      <div class="face back">
+        <div class="hd"><div class="num">02</div><div class="lbl">Parallel</div><div class="cap">Fan out · merge</div></div>
+        <div class="vlabel">Parallel</div>
+        <svg class="dg"></svg>
+      </div>
+    </div>
+  </div>
+  <div class="tile ptile" id="p3" style="--tint:var(--t-hier)">
+    <div class="flip">
+      <div class="face front"><div class="slot"></div><div class="ghost">03</div></div>
+      <div class="face back">
+        <div class="hd"><div class="num">03</div><div class="lbl">Hierarchical</div><div class="cap">Route · delegate</div></div>
+        <div class="vlabel">Hierarchical</div>
+        <div class="chip" id="chip"><i></i>Routed to B</div>
+        <svg class="dg"></svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- shared SVG defs -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <filter id="ns" x="-40%" y="-40%" width="180%" height="200%">
+        <feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#14171C" flood-opacity=".16"/>
+      </filter>
+    </defs>
+  </svg>
+</div>
+<div id="hint">Click or press Space to play</div>
+
+<script>
+(() => {
+/* ============ config ============ */
+const T = { title:.25, seq:1.41, par:3.58, hier:6.23, pick:8.47, end:9.8 };
+const C = { ink:'#14171C', accent:'#F0482A', white:'#FFFFFF' };
+const W = 1920, H = 1080;
+const RECT = {
+  p1:[664,284,392,748], p2:[1072,284,392,748], p3:[1480,284,392,748],
+  p1g:[664,284,180,748], p2g:[860,284,180,748], p3g:[1056,284,816,748],
+};
+
+/* ============ math ============ */
+const clamp = (x,a=0,b=1) => Math.min(b, Math.max(a, x));
+const lerp = (a,b,u) => a + (b-a)*u;
+const prog = (t,t0,d) => clamp((t-t0)/d);
+const eOut = u => 1 - Math.pow(1-u, 3);
+const eInOut = u => u < .5 ? 4*u*u*u : 1 - Math.pow(-2*u+2, 3)/2;
+function spring(t, t0, w=12, z=.6){
+  const e = t - t0; if (e <= 0) return 0;
+  const wd = w*Math.sqrt(1-z*z);
+  return 1 - Math.exp(-z*w*e)*(Math.cos(wd*e) + (z*w/wd)*Math.sin(wd*e));
+}
+const hex = h => [1,3,5].map(i => parseInt(h.slice(i,i+2),16));
+function mix(a,b,u){ const A=hex(a),B=hex(b); return `rgb(${A.map((v,i)=>Math.round(lerp(v,B[i],u))).join(',')})`; }
+const lerpRect = (a,b,u) => a.map((v,i)=>lerp(v,b[i],u));
+
+/* ============ dom ============ */
+const $ = s => document.querySelector(s);
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs={}, parent){ const n=document.createElementNS(NS,tag); for(const k in attrs) n.setAttribute(k,attrs[k]); if(parent) parent.appendChild(n); return n; }
+const set = (n,attrs) => { for(const k in attrs) n.setAttribute(k, attrs[k]); };
+
+const stage = $('#stage'), video = $('#spk');
+const tiles = ['p1','p2','p3'].map(id => {
+  const root = document.getElementById(id);
+  const svg = root.querySelector('.dg');
+  return { id, root, flip:root.querySelector('.flip'), back:root.querySelector('.back'), front:root.querySelector('.front'),
+    num:root.querySelector('.num'), lbl:root.querySelector('.lbl'), cap:root.querySelector('.cap'),
+    vlabel:root.querySelector('.vlabel'), svg,
+    gE:el('g',{},svg), gP:el('g',{},svg), gN:el('g',{},svg) };
+});
+
+/* ---- diagram primitives ---- */
+function Node(layer, label, kind){
+  const g = el('g',{},layer);
+  const halo = el('rect',{fill:C.accent},g);
+  const r = el('rect',{filter:'url(#ns)'},g);
+  const tx = el('text',{class: kind==='model' ? 'tm' : (kind==='letter' ? 'tletter' : 'tl')},g);
+  tx.textContent = label;
+  return { g, halo, r, tx, kind };
+}
+function setNode(n, o){
+  const { x, y, w, h, s=1, op=1, glow=0 } = o;
+  set(n.g, { transform:`translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${s.toFixed(4)})`, opacity:op.toFixed(3) });
+  const rx = Math.min(16, h/2);
+  const base = n.kind === 'model' ? C.ink : C.white;
+  set(n.r, { x:-w/2, y:-h/2, width:w, height:h, rx,
+    fill: o.fill || base,
+    stroke: glow > .01 ? C.accent : (n.kind==='model' ? C.ink : 'rgba(20,23,28,.16)'),
+    'stroke-width': lerp(1.25, 3, glow) });
+  set(n.halo, { x:-w/2-9, y:-h/2-9, width:w+18, height:h+18, rx:rx+9, opacity:(.2*glow).toFixed(3) });
+  if (o.tc) n.tx.style.fill = o.tc; else n.tx.style.fill = '';
+}
+function Edge(layer, cls){ return el('path',{fill:'none',stroke:C.ink,'stroke-width':2,'stroke-linecap':'round','stroke-opacity':.5},layer); }
+function setEdge(p, d, pr, o={}){
+  p.setAttribute('d', d);
+  const L = p.getTotalLength();
+  set(p, { 'stroke-dasharray':`${L} ${L+2}`, 'stroke-dashoffset':(L*(1-pr)).toFixed(2),
+    stroke:o.color||C.ink, 'stroke-width':o.w||2, 'stroke-opacity':o.op ?? .5 });
+  return L;
+}
+function Pulse(layer){
+  const g = el('g',{},layer);
+  const trail = [0,1,2].map(i => el('circle',{r:4-i*.8,fill:C.accent},g));
+  const halo = el('circle',{r:12,fill:C.accent,opacity:.22},g);
+  const core = el('circle',{r:5.5,fill:C.accent},g);
+  return { g, trail, halo, core };
+}
+/* place a pulse on a path at u (0..1); returns its point for node glow */
+function setPulse(P, path, u, op){
+  if (op <= .001 || !path.getAttribute('d')){ P.g.setAttribute('opacity',0); return null; }
+  const L = path.getTotalLength();
+  const pt = path.getPointAtLength(L*clamp(u));
+  P.g.setAttribute('opacity', op.toFixed(3));
+  set(P.core,{cx:pt.x,cy:pt.y}); set(P.halo,{cx:pt.x,cy:pt.y});
+  P.trail.forEach((c,i) => { const q = path.getPointAtLength(L*clamp(u-(i+1)*.035)); set(c,{cx:q.x,cy:q.y,opacity:(.55-i*.17)}); });
+  return { x:pt.x, y:pt.y, op };
+}
+function glowAt(pts, x, y){ let g=0; for(const p of pts){ if(!p) continue; g=Math.max(g, p.op*clamp(1-Math.hypot(p.x-x,p.y-y)/46)); } return g; }
+const line = (x1,y1,x2,y2) => `M${x1.toFixed(2)} ${y1.toFixed(2)} L${x2.toFixed(2)} ${y2.toFixed(2)}`;
+const curve = (x1,y1,x2,y2) => { const my=(y1+y2)/2; return `M${x1.toFixed(2)} ${y1.toFixed(2)} C${x1.toFixed(2)} ${my.toFixed(2)} ${x2.toFixed(2)} ${my.toFixed(2)} ${x2.toFixed(2)} ${y2.toFixed(2)}`; };
+const pop = (t,t0) => { const s = spring(t,t0,13,.58); return { s:lerp(.55,1,s), op:clamp(s*1.6) }; };
+const edgeEdgeFade = u => clamp(Math.min(u/.06,(1-u)/.06));
+
+/* ---- pattern 1: sequential ---- */
+const S = (() => { const k=tiles[0];
+  const e = [0,1,2].map(()=>Edge(k.gE));
+  const track = el('path',{fill:'none',stroke:'none'},k.gE);
+  const P = Pulse(k.gP);
+  const n = [Node(k.gN,'Input','io'),Node(k.gN,'LLM','model'),Node(k.gN,'LLM','model'),Node(k.gN,'Output','io')];
+  return { k, e, track, P, n };
+})();
+function drawSeq(t, w){
+  const t0 = T.seq, cx = w/2, ys = [318,438,558,678];
+  for (let i=0;i<3;i++) setEdge(S.e[i], line(cx,ys[i],cx,ys[i+1]), eOut(prog(t, t0+.6+i*.16, .34)));
+  S.track.setAttribute('d', line(cx,ys[0],cx,ys[3]));
+  let pts = [];
+  const ps = t0 + 1.25, per = 1.7;
+  if (t > ps){ const u = ((t-ps)%per)/per; pts.push(setPulse(S.P, S.track, u, edgeEdgeFade(u))); } else setPulse(S.P, S.track, 0, 0);
+  S.n.forEach((n,i) => { const p = pop(t, t0+.42+i*.11);
+    setNode(n,{x:cx,y:ys[i],w:184,h:56,s:p.s,op:p.op,glow:glowAt(pts,cx,ys[i])}); });
+}
+
+/* ---- pattern 2: parallel ---- */
+const Pp = (() => { const k=tiles[1];
+  const fan = [0,1,2].map(()=>Edge(k.gE)), merge=[0,1,2].map(()=>Edge(k.gE)), out = Edge(k.gE);
+  const Pf=[0,1,2].map(()=>Pulse(k.gP)), Pm=[0,1,2].map(()=>Pulse(k.gP)), Po=Pulse(k.gP);
+  const nin = Node(k.gN,'Input','io'), llm=[0,1,2].map(()=>Node(k.gN,'LLM','model'));
+  const agg = Node(k.gN,'Aggregator','model'), nout = Node(k.gN,'Output','io');
+  return { k, fan, merge, out, Pf, Pm, Po, nin, llm, agg, nout };
+})();
+function drawPar(t, w){
+  const t0 = T.par, cx = w/2, xs=[cx-112,cx,cx+112];
+  const Y = { in:318, llm:448, agg:568, out:678 };
+  xs.forEach((x,i) => {
+    setEdge(Pp.fan[i], curve(cx,Y.in,x,Y.llm), eOut(prog(t, t0+.5, .38)));
+    setEdge(Pp.merge[i], curve(x,Y.llm,cx,Y.agg), eOut(prog(t, t0+1.42, .38)));
+  });
+  setEdge(Pp.out, line(cx,Y.agg,cx,Y.out), eOut(prog(t, t0+1.9, .3)));
+  const mergeOn = t > t0+1.8, outOn = t > t0+2.2;
+  const ps = t0 + .95, per = 2.1; let pts=[];
+  const hide = () => { Pp.Pf.forEach(P=>setPulse(P,Pp.fan[0],0,0)); Pp.Pm.forEach(P=>setPulse(P,Pp.fan[0],0,0)); setPulse(Pp.Po,Pp.out,0,0); };
+  hide();
+  if (t > ps){
+    const s = ((t-ps)%per)/per;
+    if (s < .4){ const u=s/.4; Pp.Pf.forEach((P,i)=>pts.push(setPulse(P,Pp.fan[i],u,edgeEdgeFade(u)*.999+ (u>.9?1:0)))); }
+    else if (s < .5){ Pp.Pf.forEach((P,i)=>pts.push(setPulse(P,Pp.fan[i],1,1))); }
+    else if (s < .78 && mergeOn){ const u=(s-.5)/.28; Pp.Pm.forEach((P,i)=>pts.push(setPulse(P,Pp.merge[i],u,1))); }
+    else if (s >= .78 && outOn){ const u=(s-.78)/.22; pts.push(setPulse(Pp.Po,Pp.out,u,clamp((1-u)/.08))); }
+    else if (s >= .78 && mergeOn && s < .86){ pts.push(setPulse(Pp.Po,Pp.out,0,1)); }
+  }
+  let p = pop(t,t0+.36); setNode(Pp.nin,{x:cx,y:Y.in,w:150,h:52,s:p.s,op:p.op,glow:glowAt(pts,cx,Y.in)});
+  Pp.llm.forEach((n,i)=>{ const q=pop(t,t0+.72+i*.03); setNode(n,{x:xs[i],y:Y.llm,w:96,h:60,s:q.s,op:q.op,glow:glowAt(pts,xs[i],Y.llm)}); });
+  p = pop(t,t0+1.6); setNode(Pp.agg,{x:cx,y:Y.agg,w:196,h:58,s:p.s,op:p.op,glow:glowAt(pts,cx,Y.agg)});
+  p = pop(t,t0+2.05); setNode(Pp.nout,{x:cx,y:Y.out,w:150,h:52,s:p.s,op:p.op,glow:glowAt(pts,cx,Y.out)});
+}
+
+/* ---- pattern 3: hierarchical ---- */
+const Hh = (() => { const k=tiles[2];
+  const inE = Edge(k.gE), cand=[0,1,2].map(()=>Edge(k.gE)), chosen = Edge(k.gE);
+  const track = el('path',{fill:'none',stroke:'none'},k.gE);
+  const Pin = Pulse(k.gP), Pc = Pulse(k.gP);
+  const nin = Node(k.gN,'Input','io'), router = Node(k.gN,'Router','model');
+  const spec = ['A','B','C'].map(L => { const n = Node(k.gN,L,'letter');
+    n.full = el('text',{class:'tl'},n.g); n.full.textContent = 'Specialist '+L; return n; });
+  const cap = el('text',{class:'tcap'},k.gN); cap.textContent = 'SPECIALISTS';
+  const chosenTag = el('text',{class:'tchosen'},k.gN); chosenTag.textContent = 'CHOSEN';
+  return { k, inE, cand, chosen, track, Pin, Pc, nin, router, spec, cap, chosenTag };
+})();
+function drawHier(t, w, g){
+  const t0 = T.hier, cx = w/2, CH = 1;
+  const Y = { in:318, router:438, spec:600 };
+  const gC = clamp(g);
+  const d = lerp(110, 238, g), sw = lerp(96, 206, gC), sh = lerp(84, 76, gC);
+  const xs = [cx-d, cx, cx+d];
+  setEdge(Hh.inE, line(cx,Y.in,cx,Y.router), eOut(prog(t,t0+.5,.3)));
+  // pick choreography
+  const pickDraw = eInOut(prog(t, T.pick+.05, .36));
+  const fadeOthers = eOut(prog(t, T.pick+.1, .45));
+  const lit = spring(t, T.pick+.38, 12, .55);
+  // scanning before the pick: an ink highlight steps across the candidates
+  const scanOn = clamp((t-(t0+1.25))/.3) * (1 - clamp((t-T.pick)/.2));
+  const scanPos = Math.max(0,(t-(t0+1.25))/.42);
+  xs.forEach((x,i) => {
+    const dist = Math.abs(((scanPos % 3) - i + 4.5) % 3 - 1.5);
+    const hl = scanOn * clamp(1 - dist*1.4);
+    const op = (i===CH ? lerp(.3+.45*hl, .1, fadeOthers) : lerp(.3+.45*hl, .1, fadeOthers));
+    setEdge(Hh.cand[i], curve(cx,Y.router,x,Y.spec), eOut(prog(t, t0+.82+i*.09, .34)), { op, w: 2 + hl });
+    Hh.cand[i]._hl = hl;
+  });
+  setEdge(Hh.chosen, curve(cx,Y.router,xs[CH],Y.spec), pickDraw, { color:C.accent, w:3.5, op: pickDraw>0 ? 1 : 0 });
+  Hh.track.setAttribute('d', line(cx,Y.in,cx,Y.spec));
+  let pts = [];
+  // input → router pulses before the pick; full route after it
+  setPulse(Hh.Pin, Hh.inE, 0, 0); setPulse(Hh.Pc, Hh.track, 0, 0);
+  if (t > t0+.85 && t < T.pick+.05){
+    const per=1.15, u=((t-(t0+.85))%per)/per; const fadeOut = 1-clamp((t-T.pick)/.05);
+    pts.push(setPulse(Hh.Pin, Hh.inE, u, edgeEdgeFade(u)*fadeOut + (u>.94?fadeOut:0)));
+  }
+  if (pickDraw > 0 && pickDraw < 1){ pts.push(setPulse(Hh.Pc, Hh.chosen, pickDraw, 1)); }
+  else if (t > T.pick+.75){ const per=1.3, u=((t-(T.pick+.75))%per)/per; pts.push(setPulse(Hh.Pc, Hh.track, u, edgeEdgeFade(u))); }
+  let p = pop(t,t0+.36); setNode(Hh.nin,{x:cx,y:Y.in,w:150,h:52,s:p.s,op:p.op,glow:glowAt(pts,cx,Y.in)});
+  p = pop(t,t0+.5); setNode(Hh.router,{x:cx,y:Y.router,w:184,h:60,s:p.s,op:p.op,glow:glowAt(pts,cx,Y.router)});
+  Hh.spec.forEach((n,i) => {
+    const q = pop(t, t0+.86+i*.09);
+    const isC = i===CH;
+    const sc = q.s * (isC ? 1 + .07*lit : 1 - .04*fadeOthers);
+    const op = q.op * (isC ? 1 : 1 - .62*fadeOthers);
+    const hl = Hh.cand[i]._hl;
+    setNode(n,{x:xs[i],y:Y.spec,w:sw,h:sh,s:sc,op,
+      glow: isC ? clamp(lit) : 0,
+      fill: isC ? mix('#FFFFFF', C.accent, clamp(lit)) : undefined,
+      tc: isC ? mix(C.ink, '#FFFFFF', clamp(lit)) : undefined });
+    if (!isC || lit < .01) n.r.setAttribute('stroke', hl > .02 ? `rgba(20,23,28,${(.16+.5*hl).toFixed(3)})` : n.r.getAttribute('stroke'));
+    n.tx.setAttribute('opacity', (1-clamp(gC*1.6)).toFixed(3));
+    set(n.full, { opacity: clamp(gC*1.6-.6).toFixed(3) });
+    n.full.style.fill = isC ? mix(C.ink,'#FFFFFF',clamp(lit)) : '';
+  });
+  set(Hh.cap, { x:cx, y:Y.spec+74, opacity:(clamp((t-(t0+1.1))/.4)*(1-clamp(gC*2))).toFixed(3) });
+  set(Hh.chosenTag, { x:xs[CH], y:Y.spec+sh/2+34, opacity:clamp((t-(T.pick+.55))/.3).toFixed(3) });
+}
+
+/* ============ frame ============ */
+const titleWords = [...document.querySelectorAll('#ttl .w')];
+const crc = $('#crc'), pnumcol = $('#pnumcol'), pnum = $('#pnum');
+const pills = [...document.querySelectorAll('.pills b')];
+const pbg = $('#pbg'), nameplate = $('#nameplate'), kicker = $('#kicker'), wl = $('#wl'), chip = $('#chip');
+
+function shadow(a){
+  return `0 ${(1+a*3).toFixed(1)}px ${(2+a*6).toFixed(1)}px rgba(20,23,28,${(.06+a*.05).toFixed(3)}),`+
+         `0 ${(14+a*30).toFixed(1)}px ${(34+a*50).toFixed(1)}px -${(16+a*6).toFixed(1)}px rgba(20,23,28,${(.2+a*.24).toFixed(3)}),`+
+         `inset 0 1px 0 rgba(255,255,255,${(.5+a*.45).toFixed(3)})`;
+}
+
+function draw(t){
+  t = clamp(t, 0, T.end);
+
+  /* presenter: slow push-in + counter-drifting dot field = parallax */
+  const push = eInOut(clamp(t/T.end));
+  video.style.transform = `translate(${(Math.sin(t*.55)*5).toFixed(2)}px,${(-push*6).toFixed(2)}px) scale(${(1+push*.045).toFixed(4)})`;
+  pbg.style.transform = `translate(${(-t*3.2).toFixed(2)}px,${(t*2.2).toFixed(2)}px)`;
+  const np = spring(t, .35, 10, .72);
+  nameplate.style.transform = `translateY(${((1-np)*36).toFixed(2)}px)`;
+  nameplate.style.opacity = clamp(np*1.4).toFixed(3);
+
+  /* counters roll on each pattern word */
+  const n = spring(t,T.seq,12,.62) + spring(t,T.par,12,.62) + spring(t,T.hier,12,.62);
+  crc.style.transform = `translateY(${(-n).toFixed(4)}em)`;
+  pnumcol.style.transform = `translateY(${(-n).toFixed(4)}em)`;
+  pnum.style.opacity = (clamp((t-T.seq)/.4)).toFixed(3);
+  [T.seq,T.par,T.hier].forEach((t0,i) => pills[i].style.transform = `scaleX(${eOut(prog(t,t0+.1,.5)).toFixed(4)})`);
+
+  /* title lands on "Three patterns" */
+  kicker.style.opacity = eOut(prog(t, T.title, .35)).toFixed(3);
+  kicker.style.transform = `translateY(${((1-eOut(prog(t,T.title,.4)))*10).toFixed(2)}px)`;
+  titleWords.forEach((w,i) => { const s = spring(t, T.title+.06+i*.055, 11, .66);
+    w.style.transform = `translateY(${((1-s)*110).toFixed(2)}%)`; });
+  wl.style.transform = `scaleX(${eOut(prog(t, T.title+.7, .5)).toFixed(4)})`;
+  wl.style.opacity = prog(t, T.title+.7, .08).toFixed(3);
+
+  /* pattern tiles: flip on the word, lift while active, compact on the pick */
+  const g = spring(t, T.pick, 8.5, .78), gC = clamp(g);
+  const beats = [T.seq, T.par, T.hier];
+  tiles.forEach((k,i) => {
+    const r = lerpRect(RECT['p'+(i+1)], RECT['p'+(i+1)+'g'], g);
+    const st = k.root.style;
+    st.left = r[0].toFixed(2)+'px'; st.top = r[1]+'px'; st.width = r[2].toFixed(2)+'px'; st.height = r[3]+'px';
+    const pf = spring(t, beats[i], 9, .62);
+    const bump = Math.sin(Math.PI*clamp(pf));
+    k.flip.style.transform = `translateZ(${(bump*60).toFixed(2)}px) rotateY(${(-180*pf).toFixed(3)}deg)`;
+    // activation
+    const up = eOut(prog(t, beats[i]+.15, .5));
+    const down = i<2 ? eInOut(prog(t, beats[i+1], .45)) : 0;
+    let a = up*(1-down);
+    if (i===2) a *= 1 + .25*gC;
+    const compact = i<2 ? gC : 0;
+    st.transform = `translateY(${(-8*a).toFixed(2)}px)`;
+    st.zIndex = i===2 && g>0 ? 3 : 1;
+    k.back.style.boxShadow = shadow(clamp(a,0,1.25)*(1-compact*.7));
+    k.front.style.boxShadow = shadow(0);
+    k.back.style.opacity = (1 - .42*compact).toFixed(3);
+    k.num.style.color = mix(C.ink, C.accent, clamp(a));
+    k.num.style.transform = `scale(${lerp(1,.62,compact).toFixed(4)})`;
+    k.lbl.style.opacity = k.cap.style.opacity = (1-clamp(compact*2)).toFixed(3);
+    k.vlabel.style.opacity = clamp(compact*2-.8).toFixed(3);
+    const built = clamp((t-beats[i])/.3);
+    k.svg.style.opacity = (built * (1-clamp(compact*1.8)) * lerp(.8,1,clamp(a))).toFixed(3);
+    set(k.svg, { width:r[2].toFixed(2), height:r[3], viewBox:`0 0 ${r[2].toFixed(2)} ${r[3]}` });
+  });
+  drawSeq(t, tiles[0].root.offsetWidth ? parseFloat(tiles[0].root.style.width) : 392);
+  drawPar(t, parseFloat(tiles[1].root.style.width));
+  drawHier(t, parseFloat(tiles[2].root.style.width), g);
+  chip.style.opacity = eOut(prog(t, T.pick+.6, .35)).toFixed(3);
+  chip.style.transform = `translateY(${((1-eOut(prog(t,T.pick+.6,.4)))*-10).toFixed(2)}px)`;
+}
+
+/* ============ stage fit ============ */
+function fit(){
+  const s = Math.min(innerWidth/W, innerHeight/H);
+  stage.style.transform = `translate(${((innerWidth-W*s)/2).toFixed(2)}px,${((innerHeight-H*s)/2).toFixed(2)}px) scale(${s})`;
+}
+addEventListener('resize', fit); fit();
+
+/* ============ clock ============ */
+const qp = new URLSearchParams(location.search);
+const tq = qp.has('t') ? parseFloat(qp.get('t')) : NaN;
+let seekMode = Number.isFinite(tq);
+if (seekMode){ video.muted = true; document.body.classList.add('seek'); }
+
+const once = (ev) => new Promise(r => video.addEventListener(ev, r, { once:true }));
+function frame(){ draw(seekMode ? tq : video.currentTime); requestAnimationFrame(frame); }
+
+async function boot(){
+  try { await document.fonts.ready; } catch(e){}
+  if (seekMode){
+    if (video.readyState < 2) await once('loadeddata');
+    const seeked = once('seeked');
+    video.currentTime = Math.min(tq, (video.duration || T.end) - .001);
+    await seeked;
+    draw(tq);
+    document.body.dataset.ready = '1';
+  }
+  requestAnimationFrame(frame);
+}
+function playFromStart(){
+  seekMode = false;
+  document.body.classList.remove('seek'); document.body.classList.add('played');
+  video.muted = false; video.currentTime = 0;
+  const p = video.play(); if (p && p.catch) p.catch(()=>{});
+}
+addEventListener('click', playFromStart);
+addEventListener('keydown', e => { if (e.code === 'Space'){ e.preventDefault(); playFromStart(); } });
+draw(seekMode ? tq : 0);
+boot();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,561 @@
+<title>Slide Stage Playbook</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: an editor's teardown. A working 16:9 stage up top, then the evidence (shot map, rooms, layouts, transitions measured frame by frame), then the recipe. */
+:root{
+  --bg:#F4F6F9; --panel:#FFFFFF; --fg:#14171D; --muted:#5A6172; --line:#DCE1E9; --accent:#2F6BFF; --accent-soft:#E6EDFF;
+  --t-head:#7E8BA3; --t-split:#2F6BFF; --t-focus:#1FA97A; --t-code:#3A3F4B; --t-ui:#F2A516;
+  --display:"Schibsted Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --body:"IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  --stagefont:"Figtree", "Helvetica Neue", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0D0F13; --panel:#151820; --fg:#E7EAF0; --muted:#98A0B1; --line:#272C36; --accent:#7096FF; --accent-soft:#1A2440;
+  --t-head:#8E9AB2; --t-code:#8A92A3; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0D0F13; --panel:#151820; --fg:#E7EAF0; --muted:#98A0B1; --line:#272C36; --accent:#7096FF; --accent-soft:#1A2440;
+  --t-head:#8E9AB2; --t-code:#8A92A3; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:400 16px/1.6 var(--body);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0}
+.wrap{max-width:1120px;margin:0 auto;padding-block:40px 80px;display:flex;flex-direction:column;gap:64px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;letter-spacing:-.01em}
+h1{font-size:clamp(34px,5.4vw,60px);font-weight:800;line-height:1.02}
+h2{font-size:clamp(24px,3vw,32px);font-weight:700;line-height:1.15}
+h3{font-size:18px;font-weight:700}
+p{margin:0;max-width:68ch}
+.eyebrow{font:500 12px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.lede{font-size:18px;color:var(--muted);max-width:62ch}
+section{display:flex;flex-direction:column;gap:20px;min-width:0}
+.head{display:flex;flex-direction:column;gap:10px}
+code,.mono{font-family:var(--mono);font-size:.88em}
+
+/* ---------- player ---------- */
+.player{display:flex;flex-direction:column;gap:12px}
+.screen{position:relative;width:100%;max-width:100%;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#000;box-shadow:0 1px 0 var(--line),0 18px 50px -24px rgba(10,20,40,.45)}
+.stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;font-family:var(--stagefont);color:#15181E;overflow:hidden;background:#fff}
+.scene{position:absolute;inset:0;display:none}
+.scene.on{display:block}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select{font:500 14px/1 var(--body);color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 13px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+label.tog{display:inline-flex;gap:8px;align-items:center;font-size:14px;color:var(--muted);cursor:pointer;padding:0 6px}
+.tc{font:500 13px/1 var(--mono);color:var(--muted);margin-left:auto;font-variant-numeric:tabular-nums}
+.scrub{position:relative;height:30px;display:flex;border-radius:6px;overflow:hidden;cursor:pointer;border:1px solid var(--line)}
+.scrub > div{height:100%;display:flex;align-items:center;padding-left:8px;font:500 11px/1 var(--mono);color:#fff;white-space:nowrap;overflow:hidden;border-right:2px solid var(--bg)}
+.scrub .ph{position:absolute;top:0;bottom:0;width:2px;background:var(--fg);pointer-events:none;border:0;padding:0}
+.note{font-size:14px;color:var(--muted)}
+
+/* ---------- stage elements (a video frame: fixed light colors on purpose) ---------- */
+.lt{position:absolute;left:48px;top:905px;width:484px;height:137px;background:#fff;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.14);display:flex;align-items:center;gap:22px;padding:0 26px 6px;z-index:5}
+.lt .mk{width:84px;height:84px;border-radius:14px;background:#F1F3F7;display:grid;place-items:center}
+.lt .nm{font:700 46px/1.05 var(--stagefont);color:#1B1E24}
+.lt .rl{font:500 27px/1.2 var(--stagefont);color:#5D6470}
+.lt .bar{position:absolute;left:0;right:0;bottom:0;height:6px;display:flex;border-radius:0 0 8px 8px;overflow:hidden}
+.lt .bar i{flex:1}
+.card{position:absolute;left:48px;top:162px;width:1344px;height:756px;border:3px solid #1D2026;border-radius:36px;background:#fff;overflow:hidden}
+.pip{position:absolute;left:1420px;top:162px;width:450px;height:756px;border:3px solid #1D2026;border-radius:36px;overflow:hidden}
+.pip svg,.full svg{width:100%;height:100%;display:block}
+.full{position:absolute;inset:0}
+.stitle{position:absolute;left:0;right:0;top:56px;text-align:center;font:700 64px/1.1 var(--stagefont);letter-spacing:-.5px}
+.item{position:absolute;opacity:0;border-radius:6px;background:#fff;box-shadow:0 2px 10px rgba(20,30,50,.12)}
+.item .hd{height:44px;color:#fff;font:600 28px/44px var(--stagefont);text-align:center}
+.item .bd{padding:18px 22px;font:500 22px/1.35 var(--stagefont);color:#3A404B;text-align:center}
+.ftitle{position:absolute;left:0;right:0;top:92px;text-align:center;font:700 60px/1.1 var(--stagefont);color:#1F7BEF;opacity:0}
+.fpip{position:absolute;left:1560px;top:762px;width:257px;height:258px;border-radius:10px;overflow:hidden;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.fsvg{position:absolute;inset:0}
+.lbl{opacity:0}
+.code{position:absolute;inset:0;background:#16181D;transform-origin:0 0}
+.code .tabs{height:44px;background:#1E2027;display:flex;gap:2px;padding-left:12px;align-items:flex-end}
+.code .tabs span{font:500 20px/40px var(--mono);color:#9AA1AE;padding:0 18px;background:#16181D;border-radius:6px 6px 0 0}
+.code pre{margin:0;padding:22px 0 0 0;font:400 25px/1.6 var(--mono);color:#C9CED8;white-space:pre}
+.code .ln{display:inline-block;width:70px;text-align:right;color:#555C69;margin-right:28px}
+.k{color:#C792EA}.s{color:#9CCC65}.c{color:#6B7280;font-style:italic}.f{color:#82AAFF}.n{color:#F2A516}
+.hl{background:rgba(47,107,255,.16);display:inline-block;width:100%}
+.ui{position:absolute;inset:0;background:#131418;transform-origin:0 0;display:none}
+.ui .side{position:absolute;left:0;top:0;bottom:0;width:430px;background:#1A1C21;border-right:1px solid #2A2D35;padding:28px}
+.ui .msg{position:absolute;left:520px;right:520px;border-radius:14px;padding:22px 28px;font:400 24px/1.55 var(--stagefont);color:#D7DBE3;background:#1E2027;border:1px solid #2C3039}
+.ui .msg.me{left:auto;right:520px;width:640px;background:#2F6BFF;color:#fff;border:0}
+.ui b{color:#fff}
+.slot{position:absolute;border:4px dashed #FF2E7E;border-radius:14px;display:none;z-index:9;pointer-events:none}
+.slot span{position:absolute;left:10px;top:10px;background:#FF2E7E;color:#fff;font:700 24px/1 var(--mono);padding:9px 12px;border-radius:6px;white-space:nowrap}
+.showslots .slot{display:block}
+
+/* ---------- evidence ---------- */
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.box p,.box li{font-size:15px}
+.box ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
+.stat{display:flex;flex-direction:column;gap:2px}
+.stat .v{font:700 34px/1 var(--display);font-variant-numeric:tabular-nums}
+.stat .l{font-size:13px;color:var(--muted)}
+.chip{display:inline-flex;align-items:center;gap:8px;font:500 13px/1 var(--mono);color:var(--muted)}
+.chip i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.legend{display:flex;flex-wrap:wrap;gap:16px}
+.map{display:flex;height:44px;border-radius:6px;overflow:hidden;border:1px solid var(--line)}
+.map div{height:100%;border-right:1px solid var(--bg)}
+.axis{display:flex;justify-content:space-between;font:400 12px/1 var(--mono);color:var(--muted)}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:14px}
+th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:500 12px/1.2 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+tr:last-child td{border-bottom:0}
+td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.diag{width:100%;height:auto;display:block;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.diag text{font-family:var(--mono)}
+ol.steps{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:10px}
+ol.steps li{padding-left:4px}
+.callout{border-left:3px solid var(--accent);background:var(--accent-soft);padding:16px 18px;border-radius:0 8px 8px 0}
+@media (prefers-reduced-motion: reduce){ .screen{box-shadow:none} }
+</style>
+
+<div class="wrap">
+
+<header class="head">
+  <span class="eyebrow">Teardown · first 10:00 of the clip · 1080p · 30 fps</span>
+  <h1>Slide Stage Playbook</h1>
+  <p class="lede">How the video moves between the speaker, the slides and the screen recordings, measured frame by frame, and rebuilt below as a stage you can play, slow down and reuse.</p>
+</header>
+
+<!-- ================= PLAYER ================= -->
+<section aria-label="Working stage">
+  <div class="head">
+    <h2>The system, running</h2>
+    <p>Every layout, cut and build timing here comes from the source clip. Slow it to 0.25× to watch the builds, and switch on <b>Slots</b> to see where your camera footage, images and screen captures go.</p>
+  </div>
+  <div class="player">
+    <div class="screen" id="screen"><div class="stage" id="stage"></div></div>
+    <div class="scrub" id="scrub" role="slider" aria-label="Timeline" tabindex="0"></div>
+    <div class="controls">
+      <button class="primary" id="play" type="button">Pause</button>
+      <button id="restart" type="button">Restart</button>
+      <select id="speed" aria-label="Playback speed">
+        <option value="1">1× speed</option><option value="0.5">0.5×</option><option value="0.25">0.25×</option>
+      </select>
+      <label class="tog"><input type="checkbox" id="slots"> Slots</label>
+      <span class="tc" id="tc">00:00.00</span>
+    </div>
+    <p class="note" id="now"></p>
+  </div>
+</section>
+
+<!-- ================= SHOT MAP ================= -->
+<section>
+  <div class="head">
+    <span class="eyebrow">Evidence 1 · rhythm</span>
+    <h2>Shot map of the 10 minutes</h2>
+    <p>45 shots from scene detection (an ffmpeg threshold of 0.12, then checked by eye). The edit loops: the speaker makes a claim, a slide shows it, code or the app proves it, then back to the speaker.</p>
+  </div>
+  <div class="map" id="map" aria-label="Shot map"></div>
+  <div class="axis"><span>0:00</span><span>2:30</span><span>5:00</span><span>7:30</span><span>10:00</span></div>
+  <div class="legend" id="legend"></div>
+  <div class="grid3" id="stats"></div>
+  <div class="callout"><p><b>Two productions in one clip.</b> 0:00–8:36 is a studio piece (blue backdrop, slide card beside a tall PiP). From 8:36 a second episode starts in a home set: the slides take the whole frame and the speaker drops to a small square PiP. The lower third stays the same in both, which ties them into one series.</p></div>
+</section>
+
+<!-- ================= ROOMS ================= -->
+<section>
+  <div class="head">
+    <span class="eyebrow">Evidence 2 · the human</span>
+    <h2>How the speaker is shot</h2>
+  </div>
+  <div class="grid2">
+    <div class="box">
+      <h3>Room A · studio cyc</h3>
+      <ul>
+        <li>Seamless blue backdrop lit as a soft gradient, brighter at the top left and falling off to the edges. No set, nothing behind her.</li>
+        <li>A medium-long shot (thighs up), centred, with headroom of about 10% of the frame. Her hands are always in shot because she gestures to carry the ideas.</li>
+        <li>One locked-off camera. The PiP beside the slides is <b>not a second camera</b>: it is a 9:15 crop of the same take, with identical gestures at the same instant. Shoot in 4K so the crop stays sharp.</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>Room B · home set</h3>
+      <ul>
+        <li>A warm wall, a shelf with books in the series colours, a plant and a small brand object. Shallow depth of field keeps it soft.</li>
+        <li>A medium shot (waist up), seated, slightly closer and more personal than Room A.</li>
+        <li>The PiP is a square crop of her head and shoulders, 257×258 px, bottom right, with no border. The slide owns the frame and she becomes the narrator in the corner.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ================= LAYOUTS ================= -->
+<section>
+  <div class="head">
+    <span class="eyebrow">Evidence 3 · measured at 1920×1080</span>
+    <h2>The four layouts</h2>
+  </div>
+  <div class="grid2">
+    <div class="box">
+      <h3>Split · slide card + tall PiP</h3>
+      <svg class="diag" viewBox="0 0 1920 1080" role="img" aria-label="Split layout dimensions">
+        <rect width="1920" height="1080" fill="var(--panel)"/>
+        <rect x="48" y="162" width="1344" height="756" rx="36" fill="none" stroke="var(--accent)" stroke-width="6"/>
+        <rect x="1420" y="162" width="450" height="756" rx="36" fill="none" stroke="var(--t-focus)" stroke-width="6"/>
+        <rect x="48" y="905" width="484" height="137" rx="8" fill="var(--line)" stroke="var(--muted)" stroke-width="3"/>
+        <text x="720" y="520" font-size="54" text-anchor="middle" fill="var(--fg)">CARD 1344×756 (16:9)</text>
+        <text x="720" y="590" font-size="40" text-anchor="middle" fill="var(--muted)">x48 y162 · radius 36 · 3px ink</text>
+        <text x="1645" y="520" font-size="40" text-anchor="middle" fill="var(--fg)">PiP 450×756</text>
+        <text x="1645" y="575" font-size="34" text-anchor="middle" fill="var(--muted)">gap 28</text>
+        <text x="290" y="985" font-size="34" text-anchor="middle" fill="var(--fg)">lower third</text>
+      </svg>
+      <p>The card is exactly 16:9, so any normal slide drops in unscaled. The card and the PiP share a top and bottom edge, and the lower third overlaps the card's bottom-left corner by 13 px so the layers read as stacked.</p>
+    </div>
+    <div class="box">
+      <h3>Focus · full slide + corner PiP</h3>
+      <svg class="diag" viewBox="0 0 1920 1080" role="img" aria-label="Focus layout dimensions">
+        <rect width="1920" height="1080" fill="var(--panel)"/>
+        <rect x="160" y="80" width="1600" height="90" rx="6" fill="none" stroke="var(--accent)" stroke-width="5" stroke-dasharray="14 10"/>
+        <text x="960" y="140" font-size="40" text-anchor="middle" fill="var(--fg)">title band · 60px bold · blue</text>
+        <rect x="100" y="230" width="1400" height="560" rx="10" fill="none" stroke="var(--muted)" stroke-width="4" stroke-dasharray="14 10"/>
+        <text x="800" y="520" font-size="44" text-anchor="middle" fill="var(--muted)">diagram area, builds left → right</text>
+        <rect x="1560" y="762" width="257" height="258" rx="10" fill="none" stroke="var(--t-focus)" stroke-width="6"/>
+        <text x="1688" y="900" font-size="34" text-anchor="middle" fill="var(--fg)">PiP 257²</text>
+        <rect x="48" y="905" width="484" height="137" rx="8" fill="var(--line)" stroke="var(--muted)" stroke-width="3"/>
+      </svg>
+      <p>White full-bleed slide, a centred blue title, and a diagram that builds in time with the voice. The PiP sits 103 px from the right edge and 60 px from the bottom.</p>
+    </div>
+    <div class="box">
+      <h3>Speaker · full frame</h3>
+      <p>The camera fills the frame with the lower third over it. This is the "anchor" shot the edit keeps returning to: it holds for 14 s on average, and up to 44 s when she is explaining without a visual.</p>
+    </div>
+    <div class="box">
+      <h3>Screen · full frame, no PiP</h3>
+      <p>Code editor or the running app, full bleed. The PiP disappears so the text has room; only the lower third stays. Captures are cropped and zoomed so the code reads at about 25–30 px on a 1080p frame.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= TRANSITIONS ================= -->
+<section>
+  <div class="head">
+    <span class="eyebrow">Evidence 4 · frame by frame</span>
+    <h2>Transitions and builds</h2>
+    <p>Stepped through at the source's 30 fps. The striking finding: <b>between shots there are no wipes, slides or zooms at all.</b> Every change of layout is a hard cut. All the motion lives <i>inside</i> a slide, as builds timed to the voice. That restraint is why it feels premium.</p>
+  </div>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Move</th><th>Where seen</th><th>What happens, frame by frame</th><th>Timing</th></tr></thead>
+      <tbody>
+        <tr><td><b>Hard cut between layouts</b></td><td class="num">0:03.5, 1:13.4, 9:09.2</td><td>Speaker → Split, Split → Speaker, Speaker → Focus. Frame N is the old layout, frame N+1 is the new one, with no blend. The card frame, PiP and title all arrive on the cut frame.</td><td class="num">0 frames</td></tr>
+        <tr><td><b>Empty beat after the cut</b></td><td class="num">0:03.5, 9:09.2</td><td>The new slide lands with its content area empty, so the eye settles on the frame before anything moves.</td><td class="num">4–5 f (≈0.15 s)</td></tr>
+        <tr><td><b>Fade-in stagger</b> (Split)</td><td class="num">0:03.6, 0:14.6</td><td>Each diagram card fades from 0 to 100% opacity in place: no slide, no scale. Cards come in left to right, one per spoken item.</td><td class="num">fade 5–7 f (≈0.2 s) · gap ≈0.4–0.6 s</td></tr>
+        <tr><td><b>Content swap in the same frame</b></td><td class="num">0:14.4</td><td>Slide to slide inside Split: the card and PiP stay still, the title text swaps on one frame, the old content disappears, and the new content restaggers.</td><td class="num">title 0 f · items as above</td></tr>
+        <tr><td><b>Title fade</b> (Focus)</td><td class="num">9:09.3</td><td>The title fades in, going from pale blue to full blue.</td><td class="num">6–8 f (≈0.25 s)</td></tr>
+        <tr><td><b>Stroke-draw boxes</b></td><td class="num">9:09.5 →</td><td>Each box outline is drawn as a line travelling round its perimeter, starting at the corner where the incoming arrow joins. The label inside fades in once the outline closes.</td><td class="num">outline ≈0.4 s · label ≈0.2 s</td></tr>
+        <tr><td><b>Arrow draw</b></td><td class="num">9:10 →</td><td>Connectors grow from source to target, elbowing at right angles; the arrowhead appears only when the line arrives.</td><td class="num">≈0.3–0.35 s</td></tr>
+        <tr><td><b>Filled node</b></td><td class="num">9:11 →</td><td>The "agent" step is a solid blue pill with white text. It fades in whole rather than being drawn, so it reads as the actor and the outlined boxes read as data.</td><td class="num">≈0.25 s</td></tr>
+        <tr><td><b>Check draw</b></td><td class="num">9:13 →</td><td>A green ring draws, then a tick. It closes each branch so the result lands on the word "pass".</td><td class="num">≈0.4 s</td></tr>
+        <tr><td><b>Screen punch-in</b></td><td class="num">1:42.4–1:54</td><td>A screen recording cut from the wide window to a cropped, zoomed region (about 1.4–1.6×) where the answer is, with a slow drift while it holds. A 0.3 s jump cut drops the wait for the model's reply.</td><td class="num">cut, then ≈3 % drift</td></tr>
+        <tr><td><b>Lower third</b></td><td class="num">entire clip</td><td>Always on, never animated, the same pixels in every shot and both rooms. It is the one constant.</td><td class="num">—</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <svg class="diag" viewBox="0 0 1200 250" role="img" aria-label="Build timeline for one Focus slide">
+    <rect width="1200" height="250" fill="var(--panel)"/>
+    <g font-size="14" fill="var(--muted)">
+      <text x="20" y="34">cut</text><text x="20" y="74">title</text><text x="20" y="114">box</text><text x="20" y="154">arrow</text><text x="20" y="194">node</text>
+    </g>
+    <line x1="110" y1="20" x2="110" y2="215" stroke="var(--fg)" stroke-width="2"/>
+    <rect x="128" y="60" width="62" height="20" rx="3" fill="var(--accent)"/>
+    <rect x="150" y="100" width="100" height="20" rx="3" fill="var(--t-focus)"/>
+    <rect x="252" y="100" width="48" height="20" rx="3" fill="var(--t-focus)" opacity=".45"/>
+    <rect x="300" y="140" width="85" height="20" rx="3" fill="var(--t-ui)"/>
+    <rect x="390" y="180" width="62" height="20" rx="3" fill="var(--accent)"/>
+    <rect x="460" y="140" width="85" height="20" rx="3" fill="var(--t-ui)"/>
+    <rect x="550" y="100" width="100" height="20" rx="3" fill="var(--t-focus)"/>
+    <rect x="652" y="100" width="48" height="20" rx="3" fill="var(--t-focus)" opacity=".45"/>
+    <rect x="700" y="140" width="85" height="20" rx="3" fill="var(--t-ui)"/>
+    <rect x="790" y="100" width="100" height="20" rx="3" fill="var(--t-focus)"/>
+    <g font-size="13" fill="var(--muted)">
+      <text x="110" y="238">0 s</text><text x="350" y="238">1 s</text><text x="590" y="238">2 s</text><text x="830" y="238">3 s</text>
+    </g>
+    <text x="900" y="114" font-size="13" fill="var(--muted)">pale bar = label fade</text>
+  </svg>
+</section>
+
+<!-- ================= SLOTS ================= -->
+<section>
+  <div class="head">
+    <span class="eyebrow">Where things go</span>
+    <h2>Where images, clips and screens go</h2>
+  </div>
+  <div class="grid3">
+    <div class="box"><h3>Images and diagrams</h3><p>Only inside the slide card (Split) or the diagram area (Focus), never over the speaker. Build them from simple shapes in two or three category colours so they can animate piece by piece. A single photo goes in as a card with a 6 px radius and a soft shadow, fading in like any other item.</p></div>
+    <div class="box"><h3>Screen clips</h3><p>Put them right after the slide that names the idea: "Single agent" slide → the code → the running app. Each clip runs 8–22 s, is cropped to the part being discussed, and loses the PiP. Cut out loading time with a jump cut.</p></div>
+    <div class="box"><h3>Back to the speaker</h3><p>Cut back to the full-frame speaker between every visual run. Short returns (3–6 s) bridge one idea to the next, and long ones (25–44 s) explain the "why". Never put two visual layouts more than about 40 s in a row without returning to her face.</p></div>
+  </div>
+</section>
+
+<!-- ================= RECIPE ================= -->
+<section>
+  <div class="head">
+    <span class="eyebrow">Deeper, not bigger</span>
+    <h2>What a pro adds that the clip only implies</h2>
+    <p>Run through the four questions from the prompt you sent.</p>
+  </div>
+  <div class="grid2">
+    <div class="box"><h3>1 · What a top editor does unasked</h3><ul>
+      <li>Locks the grid once (the card, PiP and lower-third positions above) and never nudges it, so every cut looks the same.</li>
+      <li>Times every build to a word in the voiceover, not to an even beat: cut the audio first, then place the builds on its waveform.</li>
+      <li>Colour-codes concepts, giving each pattern its own hue on every slide, so viewers can follow without reading.</li></ul></div>
+    <div class="box"><h3>2 · The rawest material</h3><ul>
+      <li>One 4K locked-off take per room, so both the full shot and the PiP crop come from the same footage.</li>
+      <li>Slides built as shapes and text (HTML or SVG), not exported pictures, so each piece can draw in on its own.</li>
+      <li>Screen recordings at 2× scale (a 4K capture of a 1080p window) so a punch-in stays crisp.</li></ul></div>
+    <div class="box"><h3>3 · Methods and tools</h3><ul>
+      <li>This page's stage: copy it as the template, swap in your text, and record it as overlay passes.</li>
+      <li>DaVinci Resolve or Premiere: speaker track, slide track, PiP crop track (Transform → crop), lower-third track always on.</li>
+      <li>For a code-built version, a HyperFrames or Remotion composition can render these exact timings to MP4.</li></ul></div>
+    <div class="box"><h3>4 · Proof the result is right</h3><ul>
+      <li>Run the same ffmpeg scene detection on your export: shot lengths should sit in similar ranges (speaker ~14 s, slide ~13 s, screen ~9–14 s).</li>
+      <li>Step through your builds at 30 fps: zero-frame cuts, ~5-frame fades, an empty beat before content.</li>
+      <li>Ask a viewer seeing it for the first time to retell the idea from the slides alone.</li></ul></div>
+  </div>
+  <p class="note">Built from the clip's own frames: 45 detected cuts, 10 fps strips across every layout change, and 30 fps steps through four transitions. I didn't transcribe the audio, so the build-to-word sync is described from what is on screen, not from the narration.</p>
+</section>
+
+</div>
+
+<script>
+(function(){
+"use strict";
+const SW=1920, SH=1080;
+const stage=document.getElementById('stage');
+const screen=document.getElementById('screen');
+const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
+const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+const P=(t,s,d)=>clamp((t-s)/d);
+const C={blue:'#2F6BFF',amber:'#F2A516',coral:'#E5484D',green:'#1FA97A',ink:'#1D2026'};
+
+/* ---- camera "takes": one SVG drawing per room; PiPs are viewBox crops of the same drawing ---- */
+function roomA(vb,par){return `<svg viewBox="${vb}" preserveAspectRatio="${par||'xMidYMid slice'}" aria-hidden="true">
+ <defs><radialGradient id="cyc${vb.replace(/\W/g,'')}" cx="25%" cy="15%" r="95%"><stop offset="0" stop-color="#A9D0FA"/><stop offset=".55" stop-color="#6FA9EE"/><stop offset="1" stop-color="#3E82E2"/></radialGradient></defs>
+ <rect width="1920" height="1080" fill="url(#cyc${vb.replace(/\W/g,'')})"/>
+ <g class="breathe">
+  <path d="M842 300 C 830 190 1090 190 1078 300 L 1100 640 L 820 640 Z" fill="#1B1714"/>
+  <ellipse cx="960" cy="320" rx="78" ry="98" fill="#E9C8B0"/>
+  <path d="M760 1080 L 770 560 C 780 470 860 448 960 448 C 1060 448 1140 470 1150 560 L 1160 1080 Z" fill="#B89474"/>
+  <path d="M800 1080 L 805 820 L 1115 820 L 1120 1080 Z" fill="#8FA7C4"/>
+  <rect x="805" y="808" width="310" height="20" fill="#5B3A24"/>
+  <path d="M842 300 C 840 470 815 560 825 640 L 870 640 C 870 520 885 420 890 320 Z M1078 300 C 1080 470 1105 560 1095 640 L 1050 640 C 1050 520 1035 420 1030 320 Z" fill="#1B1714"/>
+ </g></svg>`}
+function roomB(vb){return `<svg viewBox="${vb}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+ <rect width="1920" height="1080" fill="#CFAE8C"/>
+ <rect x="380" y="0" width="700" height="1080" fill="#DCE6EE"/>
+ <g fill="#E3C9A2"><rect x="360" y="120" width="760" height="18"/><rect x="360" y="420" width="760" height="18"/></g>
+ <g><rect x="700" y="40" width="26" height="80" fill="${C.coral}"/><rect x="728" y="50" width="22" height="70" fill="${C.amber}"/><rect x="752" y="36" width="24" height="84" fill="${C.green}"/><rect x="778" y="46" width="22" height="74" fill="${C.blue}"/></g>
+ <circle cx="480" cy="380" r="34" fill="${C.blue}" opacity=".85"/><circle cx="520" cy="392" r="22" fill="${C.amber}"/>
+ <g fill="#E7D44A"><circle cx="300" cy="300" r="16"/><circle cx="335" cy="270" r="14"/><circle cx="270" cy="250" r="13"/><circle cx="320" cy="225" r="12"/></g>
+ <path d="M260 560 L 300 330 M310 560 L 315 290" stroke="#6E8F4E" stroke-width="6"/>
+ <path d="M240 560 h120 l-14 90 h-92 z" fill="#F4F1EC"/>
+ <rect x="170" y="650" width="300" height="20" rx="8" fill="#B98C5E"/>
+ <g class="breathe">
+  <path d="M800 330 C 790 170 1130 170 1120 330 L 1150 900 L 770 900 Z" fill="#1B1714"/>
+  <ellipse cx="960" cy="360" rx="108" ry="134" fill="#EBCDB7"/>
+  <path d="M640 1080 L 660 700 C 670 600 800 560 960 560 C 1120 560 1250 600 1260 700 L 1280 1080 Z" fill="#B7B9DE"/>
+  <path d="M900 560 L 960 760 L 1020 560 Z" fill="#F3F1F5"/>
+  <path d="M800 330 C 800 560 760 760 770 900 L 840 900 C 840 700 850 500 860 360 Z M1120 330 C 1120 560 1160 760 1150 900 L 1080 900 C 1080 700 1070 500 1060 360 Z" fill="#1B1714"/>
+ </g></svg>`}
+
+const LT=`<div class="lt"><div class="mk"><svg width="52" height="52" viewBox="0 0 52 52" aria-hidden="true"><path d="M8 44 L26 8 L44 44" fill="none" stroke="${C.blue}" stroke-width="7" stroke-linejoin="round"/><circle cx="26" cy="33" r="5" fill="${C.amber}"/></svg></div>
+<div><div class="nm">Your Name</div><div class="rl">Your Series · Episode 03</div></div>
+<div class="bar"><i style="background:${C.blue}"></i><i style="background:${C.amber}"></i><i style="background:${C.green}"></i></div>
+<div class="slot" style="left:-8px;top:-8px;width:500px;height:153px"><span>LOWER THIRD · always on</span></div></div>`;
+
+/* ---- scenes ---- */
+const scenes=[];
+function add(id,type,label,dur,html,render){
+  const el=document.createElement('div');el.className='scene';el.innerHTML=html;stage.appendChild(el);
+  scenes.push({id,type,label,dur,el,render});
+}
+
+/* 1. speaker, room A */
+add('a1','head','Speaker · Room A',3.0,
+ `<div class="full">${roomA('0 0 1920 1080')}</div>
+  <div class="slot" style="left:24px;top:24px;width:1872px;height:1032px"><span>CAMERA A · 4K locked-off wide take</span></div>`);
+
+/* 2. split + stagger fade + same-frame content swap */
+const items1=[
+ {x:150,y:300,w:330,col:C.blue,h:'Sequential',b:'Steps run in order. Each output feeds the next.'},
+ {x:505,y:300,w:330,col:C.amber,h:'Parallel',b:'Several agents run at once and an aggregator merges them.'},
+ {x:860,y:300,w:330,col:C.coral,h:'Router',b:'One model reads the request and picks a specialist.'}];
+const items2=[
+ {x:200,y:300,w:450,col:C.green,h:'Pros',b:'Easy to test. The same input gives the same path.'},
+ {x:690,y:300,w:450,col:C.coral,h:'Cons',b:'Slower: each step waits for the one before it.'}];
+const itemHTML=(a,cls)=>a.map(i=>`<div class="item ${cls}" style="left:${i.x}px;top:${i.y}px;width:${i.w}px"><div class="hd" style="background:${i.col}">${i.h}</div><div class="bd">${i.b}</div>
+  <svg width="${i.w-44}" height="120" style="display:block;margin:0 22px 18px" aria-hidden="true"><line x1="10" y1="60" x2="${i.w-54}" y2="60" stroke="${i.col}" stroke-width="4"/><circle cx="10" cy="60" r="12" fill="${i.col}"/><circle cx="${(i.w-44)/2}" cy="60" r="26" fill="${i.col}" opacity=".9"/><circle cx="${i.w-54}" cy="60" r="12" fill="${i.col}"/></svg></div>`).join('');
+add('split','split','Split · card + tall PiP',7.6,
+ `<div class="full" style="background:#fff"></div>
+  <div class="card"><div class="stitle" id="s-title">Three ways agents hand off work</div>${itemHTML(items1,'g1')}${itemHTML(items2,'g2')}
+    <div class="slot" style="left:90px;top:270px;width:1160px;height:420px"><span>IMAGE / DIAGRAM SLOT · fades in per spoken item</span></div></div>
+  <div class="pip">${roomA('690 100 540 907')}<div class="slot" style="left:8px;top:8px;width:428px;height:734px"><span>PiP · crop of take A</span></div></div>`,
+ (t,el)=>{
+   const g1=el.querySelectorAll('.g1'),g2=el.querySelectorAll('.g2');
+   const swap=t>=4.2;
+   el.querySelector('#s-title').textContent=swap?'Sequential: trade-offs':'Three ways agents hand off work';
+   g1.forEach((n,i)=>{n.style.opacity=swap?0:ease(P(t,.15+i*.55,.2));});
+   g2.forEach((n,i)=>{n.style.opacity=swap?ease(P(t,4.35+i*.55,.2)):0;});
+ });
+
+/* 3. screen recording: punch-in + drift, jump cut to the app */
+const codeLines=[
+ ['<span class="k">from</span> agents <span class="k">import</span> Agent, SequentialAgent',''],
+ ['',''],
+ ['<span class="c"># 1. find the place</span>',''],
+ ['finder = <span class="f">Agent</span>(',''],
+ ['    name=<span class="s">"restaurant_finder"</span>,','h'],
+ ['    tools=[web_search],','h'],
+ ['    instruction=<span class="s">"Return only the restaurant name."</span>,','h'],
+ ['    output_key=<span class="s">"destination"</span>,','h'],
+ [')',''],
+ ['',''],
+ ['<span class="c"># 2. plan the route, reading {destination} from state</span>',''],
+ ['router = <span class="f">Agent</span>(name=<span class="s">"route_planner"</span>, tools=[maps])',''],
+ ['',''],
+ ['pipeline = <span class="f">SequentialAgent</span>(sub_agents=[finder, router])','']];
+add('screen','code','Screen capture · punch-in',6.4,
+ `<div class="code" id="code"><div class="tabs"><span>agents.py</span><span style="background:#1E2027;color:#6B7280">main.py</span></div>
+  <pre>${codeLines.map((l,i)=>`<span class="${l[1]?'hl':''}"><span class="ln">${i+1}</span>${l[0]}</span>`).join('\n')}</pre></div>
+  <div class="ui" id="ui"><div class="side"><div style="font:600 24px var(--stagefont);color:#fff">Dev console</div><div style="margin-top:30px;height:44px;border-radius:8px;background:#262932"></div><div style="margin-top:14px;height:44px;border-radius:8px;background:#262932;width:70%"></div></div>
+   <div class="msg me" style="top:110px">Find good sushi near the station and tell me how to get there.</div>
+   <div class="msg" style="top:250px"><b>Kai Sushi</b> is a 6-minute walk. Leave by the north exit, turn left on Mill Street, then right at the bakery. It's open until 22:00.</div>
+   <div class="msg" style="top:470px">State · <b>destination</b> = "Kai Sushi"</div></div>
+  <div class="slot" style="left:24px;top:24px;width:1872px;height:1032px"><span>SCREEN CAPTURE · record at 2× scale, no PiP</span></div>`,
+ (t,el)=>{
+   const code=el.querySelector('#code'),ui=el.querySelector('#ui');
+   const onUI=t>=3.8;
+   code.style.display=onUI?'none':'block'; ui.style.display=onUI?'block':'none';
+   if(!onUI){
+     // hold wide, then a quick punch-in to the highlighted lines, then slow drift
+     const z=t<1.3?1:1+0.5*ease(P(t,1.3,.45))+0.04*P(t,1.75,2.05);
+     const fx=110, fy=230; // focus point (top-left of highlight region)
+     code.style.transform=`translate(${-fx*(z-1)}px,${-fy*(z-1)}px) scale(${z})`;
+   } else {
+     const z=1.32+0.04*P(t,3.8,2.6);
+     ui.style.transform=`translate(${-470*(z-1)}px,${-60*(z-1)}px) scale(${z})`;
+   }
+ });
+
+/* 4. speaker return */
+add('a2','head','Speaker · Room A (bridge)',2.6,
+ `<div class="full">${roomA('0 0 1920 1080')}</div>
+  <div class="slot" style="left:24px;top:24px;width:1872px;height:1032px"><span>CAMERA A · same take</span></div>`);
+
+/* 5. focus: title fade + stroke-draw flowchart */
+function box(id,x,y,w,h,fill,l1,l2,l3,dark){return {id,x,y,w,h,fill,l1,l2,l3,dark}}
+const B=[
+ box('req',100,450,300,128,'#EEF0F5','Same request','Same group'),
+ box('ag1',520,272,300,128,C.blue,'✦ dinner agent','run 1','',true),
+ box('pa',900,242,370,192,'#fff','plan A','Verde Kitchen','7:00 pm'),
+ box('ck1',1340,290,270,96,'#fff','Check against','the group\'s needs'),
+ box('ag2',520,640,300,128,C.blue,'✦ dinner agent','run 2','',true),
+ box('pb',900,610,370,192,'#fff','plan B','Lotus Table','6:30 pm'),
+ box('ck2',1340,658,270,96,'#fff','Check against','the group\'s needs')];
+const A=[ // arrows as polylines (source → target)
+ {id:'a0',d:'M400 514 H460 V336 H508'},{id:'a1',d:'M820 336 H888'},{id:'a2',d:'M1270 338 H1328'},{id:'a3',d:'M1610 338 H1668'},
+ {id:'b0',d:'M460 514 V704 H508'},{id:'b1',d:'M820 704 H888'},{id:'b2',d:'M1270 706 H1328'},{id:'b3',d:'M1610 706 H1668'}];
+const rr=(x,y,w,h,r)=>`M${x+w} ${y+h-r} V${y+r} Q${x+w} ${y} ${x+w-r} ${y} H${x+r} Q${x} ${y} ${x} ${y+r} V${y+h-r} Q${x} ${y+h} ${x+r} ${y+h} H${x+w-r} Q${x+w} ${y+h} ${x+w} ${y+h-r} Z`;
+const svgB=B.map(b=>{
+  const cx=b.x+b.w/2, lines=[b.l1,b.l2,b.l3].filter(Boolean), n=lines.length;
+  const sz=b.h>150?[34,40,34]:[30,26,26];
+  const txt=lines.map((l,i)=>`<text x="${cx}" y="${b.y+b.h/2+(i-(n-1)/2)*(b.h>150?52:40)+11}" text-anchor="middle" font-family="Figtree,Arial,sans-serif" font-size="${b.h>150?sz[i]:(i===0?30:26)}" font-weight="${(b.h>150&&i===1)||(b.dark&&i===0)?700:500}" fill="${b.dark?'#fff':(b.h>150&&i===1?'#121418':'#2B3038')}">${l}</text>`).join('');
+  if(b.dark) return `<g id="f-${b.id}" opacity="0"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="20" fill="${b.fill}"/>${txt}</g>`;
+  return `<path id="f-${b.id}" d="${rr(b.x,b.y,b.w,b.h,22)}" pathLength="1" fill="${b.fill}" fill-opacity="0" stroke="#2A2E36" stroke-width="3.5" stroke-dasharray="1" stroke-dashoffset="1"/><g id="l-${b.id}" class="lbl">${txt}</g>`;
+}).join('');
+const svgA=A.map(a=>`<path id="f-${a.id}" d="${a.d}" pathLength="1" fill="none" stroke="#2A2E36" stroke-width="3" stroke-dasharray="1" stroke-dashoffset="1"/>`).join('')
+ +A.map(a=>{const m=a.d.match(/([HV])(\d+)$/);const pts=a.d.match(/-?\d+/g).map(Number);
+   // arrowhead at the end, pointing right (all paths end horizontally)
+   const end=a.d.trim().split(/\s+/).pop();const ex=Number(end.slice(1));
+   let ey; const segs=a.d.match(/[MHV][^MHV]*/g);let x=0,y=0;segs.forEach(s=>{const v=s.slice(1).trim().split(/\s+/).map(Number);if(s[0]==='M'){x=v[0];y=v[1]}else if(s[0]==='H'){x=v[0]}else{y=v[0]}});ey=y;
+   return `<path id="h-${a.id}" d="M${x-14} ${y-11} L${x} ${y} L${x-14} ${y+11}" fill="none" stroke="#2A2E36" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0"/>`}).join('');
+const svgK=['k1','k2'].map((k,i)=>{const cy=i?706:338;return `<circle id="f-${k}" cx="1712" cy="${cy}" r="30" pathLength="1" fill="#fff" stroke="${C.green}" stroke-width="4" stroke-dasharray="1" stroke-dashoffset="1" transform="rotate(-90 1712 ${cy})"/><path id="t-${k}" d="M1698 ${cy+1} l10 10 l18 -20" pathLength="1" fill="none" stroke="${C.green}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1" stroke-dashoffset="1"/>`}).join('');
+add('focus','focus','Focus · full slide + corner PiP',11.2,
+ `<div class="full" style="background:#fff"></div>
+  <div class="ftitle" id="f-title">The same request can give a different plan. Both can pass.</div>
+  <svg class="fsvg" viewBox="0 0 1920 1080" aria-hidden="true">${svgA}${svgB}${svgK}</svg>
+  <div class="slot" style="left:80px;top:220px;width:1720px;height:620px"><span>DIAGRAM SLOT · each piece draws on a spoken word</span></div>
+  <div class="fpip">${roomB('720 160 480 482')}<div class="slot" style="left:4px;top:4px;width:249px;height:250px"><span>PiP B</span></div></div>`,
+ (t,el)=>{
+   const q=id=>el.querySelector('#'+id);
+   q('f-title').style.opacity=ease(P(t,.17,.25));
+   const draw=(id,s,d)=>{const n=q('f-'+id);if(n)n.style.strokeDashoffset=1-ease(P(t,s,d));};
+   const label=(id,s)=>{const n=q('l-'+id);if(n)n.style.opacity=ease(P(t,s,.2));};
+   const fill=(id,s)=>{const n=q('f-'+id);if(n)n.setAttribute('opacity',ease(P(t,s,.25)));};
+   const head=(id,s,d)=>{const n=q('h-'+id);if(n)n.setAttribute('opacity',t>=s+d?1:0);};
+   const arrow=(id,s)=>{draw(id,s,.33);head(id,s,.33);};
+   const boxAt=(id,s)=>{draw(id,s,.4);label(id,s+.4);};
+   const check=(k,s)=>{draw(k,s,.3);const tk=q('t-'+k);if(tk)tk.style.strokeDashoffset=1-ease(P(t,s+.28,.18));};
+   // branch 1
+   boxAt('req',.45); arrow('a0',1.15); fill('ag1',1.55); arrow('a1',1.95); boxAt('pa',2.3); arrow('a2',3.0); boxAt('ck1',3.35); arrow('a3',4.05); check('k1',4.4);
+   // branch 2
+   arrow('b0',5.3); fill('ag2',5.7); arrow('b1',6.1); boxAt('pb',6.45); arrow('b2',7.15); boxAt('ck2',7.5); arrow('b3',8.2); check('k2',8.55);
+ });
+
+/* 6. speaker room B */
+add('b1','head','Speaker · Room B',3.0,
+ `<div class="full">${roomB('0 0 1920 1080')}</div>
+  <div class="slot" style="left:24px;top:24px;width:1872px;height:1032px"><span>CAMERA B · seated medium shot</span></div>`);
+
+/* persistent lower third (outside scenes) */
+const lt=document.createElement('div');lt.innerHTML=LT;stage.appendChild(lt.firstElementChild);
+
+/* ---- timeline ---- */
+let acc=0;scenes.forEach(s=>{s.start=acc;acc+=s.dur;});const TOTAL=acc;
+const TYPEC={head:'var(--t-head)',split:'var(--t-split)',focus:'var(--t-focus)',code:'var(--t-code)'};
+const scrub=document.getElementById('scrub');
+scrub.innerHTML=scenes.map(s=>`<div style="flex:${s.dur};background:${TYPEC[s.type]}" title="${s.label}">${s.label.split(' · ')[0]}</div>`).join('')+'<div class="ph" id="ph"></div>';
+const ph=document.getElementById('ph'),tc=document.getElementById('tc'),now=document.getElementById('now');
+const NOTES={a1:'Speaker, full frame. Cut to the slide on the next frame, with no transition.',split:'Hard cut in, then a short empty beat, then each card fades in over 0.2 s, about 0.55 s apart. At 4.2 s the title swaps on a single frame and new content restaggers.',screen:'Wide capture, then a punch-in to the lines being discussed, a slow drift, and a jump cut to the running app (the wait is cut out).',a2:'A short bridge back to the speaker before the next idea.',focus:'Room B: title fades over 0.25 s, then outlines draw round, labels fade in, arrows grow and their heads appear on arrival. The filled node fades in whole.',b1:'Room B speaker. The lower third has not moved the whole time.'};
+
+let t=0,playing=true,speed=1,last=null,curScene=-1;
+function render(){
+  const tt=((t%TOTAL)+TOTAL)%TOTAL;
+  let idx=scenes.findIndex(s=>tt>=s.start&&tt<s.start+s.dur); if(idx<0)idx=scenes.length-1;
+  if(idx!==curScene){scenes.forEach((s,i)=>s.el.classList.toggle('on',i===idx));curScene=idx;now.textContent=NOTES[scenes[idx].id]||'';}
+  const s=scenes[idx]; const lt=tt-s.start;
+  if(s.render)s.render(lt,s.el);
+  // gentle breathing so the placeholder reads as live footage
+  stage.querySelectorAll('.scene.on .breathe').forEach(g=>g.setAttribute('transform',`translate(0 ${Math.sin(tt*1.7)*3})`));
+  ph.style.left=(tt/TOTAL*100)+'%';
+  const m=Math.floor(tt/60),sec=(tt%60).toFixed(2).padStart(5,'0');tc.textContent=`${String(m).padStart(2,'0')}:${sec} / ${TOTAL.toFixed(1)} s`;
+}
+function loop(ts){ if(last!==null&&playing){t+=(ts-last)/1000*speed;} last=ts; render(); requestAnimationFrame(loop);}
+const reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(reduce){playing=false;t=scenes[4].start+10;}
+const playBtn=document.getElementById('play');
+playBtn.textContent=playing?'Pause':'Play';
+playBtn.onclick=()=>{playing=!playing;playBtn.textContent=playing?'Pause':'Play';};
+document.getElementById('restart').onclick=()=>{t=0;};
+document.getElementById('speed').onchange=e=>{speed=Number(e.target.value);};
+document.getElementById('slots').onchange=e=>{screen.classList.toggle('showslots',e.target.checked);};
+function seek(clientX){const r=scrub.getBoundingClientRect();t=clamp((clientX-r.left)/r.width,0,.9999)*TOTAL;}
+let drag=false;
+scrub.addEventListener('pointerdown',e=>{drag=true;scrub.setPointerCapture(e.pointerId);seek(e.clientX);});
+scrub.addEventListener('pointermove',e=>{if(drag)seek(e.clientX);});
+scrub.addEventListener('pointerup',()=>{drag=false;});
+scrub.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){t+=0.5;e.preventDefault();}if(e.key==='ArrowLeft'){t=Math.max(0,t-0.5);e.preventDefault();}if(e.key===' '){playBtn.click();e.preventDefault();}});
+window.stagePlayer={seek:v=>{t=v;render();},pause:()=>{playing=false;playBtn.textContent='Play';},scenes:()=>scenes.map(s=>[s.id,s.start,s.dur])};
+function fit(){const w=screen.clientWidth;stage.style.transform=`scale(${w/SW})`;}
+new ResizeObserver(fit).observe(screen);fit();
+requestAnimationFrame(loop);
+
+/* ---- shot map (measured) ---- */
+const SHOTS=[['H',0,3.5],['S',3.5,14.4],['S',14.4,39.1],['H',39.1,49.7],['S',49.7,73.4],['H',73.4,86.2],['C',86.2,102.4],['U',102.4,102.7],['U',102.7,114],['U',114,123.1],['H',123.1,128.3],['S',128.3,154.1],['H',154.1,178.6],['S',178.6,183.1],['H',183.1,223.8],['S',223.8,236.7],['C',236.7,244.7],['U',244.7,254.6],['H',254.6,267.2],['U',267.2,271.5],['U',271.5,294.1],['S',294.1,309.1],['H',309.1,353.2],['S',353.2,360.2],['C',360.2,375.7],['C',375.7,385.5],['U',385.5,393.1],['C',393.1,415.5],['H',415.5,418.4],['S',418.4,444.7],['H',444.7,459.2],['S',459.2,462.1],['H',462.1,468.4],['S',468.4,471.6],['F',471.6,489.4],['S',489.4,496.5],['H',496.5,516.5],['H',516.5,523.5],['F',523.5,543.1],['H',543.1,549.2],['F',549.2,559.9],['H',559.9,566.6],['F',566.6,593.5],['H',593.5,600.1]];
+const TT={H:['Speaker','var(--t-head)'],S:['Split slide','var(--t-split)'],F:['Focus / full slide','var(--t-focus)'],C:['Code editor','var(--t-code)'],U:['App / UI capture','var(--t-ui)']};
+const fmt=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+document.getElementById('map').innerHTML=SHOTS.map(([k,a,b])=>`<div style="flex:${b-a};background:${TT[k][1]}" title="${TT[k][0]} · ${fmt(a)}–${fmt(b)} · ${(b-a).toFixed(1)} s"></div>`).join('');
+document.getElementById('legend').innerHTML=Object.values(TT).map(([n,c])=>`<span class="chip"><i style="background:${c}"></i>${n}</span>`).join('');
+const agg={};SHOTS.forEach(([k,a,b])=>{(agg[k]=agg[k]||[]).push(b-a);});
+document.getElementById('stats').innerHTML=Object.entries(agg).map(([k,v])=>{const sum=v.reduce((x,y)=>x+y,0);
+  return `<div class="box stat"><span class="chip"><i style="background:${TT[k][1]}"></i>${TT[k][0]}</span><span class="v">${Math.round(sum/600.1*100)}%</span><span class="l">${v.length} shots · avg ${(sum/v.length).toFixed(1)} s · longest ${Math.max(...v).toFixed(1)} s</span></div>`}).join('');
+})();
+</script>

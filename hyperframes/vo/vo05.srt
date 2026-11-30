@@ -1,0 +1,8 @@
+1
+00:00:00,050 --> 00:00:05,566
+Here it is in code: a name, a model, Google Search as the tool, and one instruction.
+
+2
+00:00:05,566 --> 00:00:07,134
+The answer lands in state.
+

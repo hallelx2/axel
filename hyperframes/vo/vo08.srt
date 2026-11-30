@@ -1,0 +1,4 @@
+1
+00:00:00,050 --> 00:00:03,030
+So test the outcome, not the exact words.
+

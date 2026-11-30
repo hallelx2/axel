@@ -1,0 +1,8 @@
+vo01	Hi, I'm Halleluyah. Let's wire some agents together.
+vo02	Three patterns. Sequential chains models in a pipeline. Parallel runs several at once, and merges them. Hierarchical lets a router pick the specialist.
+vo03	Let's start with the simplest one.
+vo04	A single agent. One model, one tool, one clear job.
+vo05	Here it is in code: a name, a model, Google Search as the tool, and one instruction. The answer lands in state.
+vo06	But here's the catch with agents.
+vo07	Ask twice, and you can get two different plans. Verde Kitchen at seven, or Lotus Table at six thirty. Both pass, because each one meets what the group needs.
+vo08	So test the outcome, not the exact words.

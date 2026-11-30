@@ -1,0 +1,8 @@
+1
+00:00:00,050 --> 00:00:01,792
+Hi, I'm Halleluyah.
+
+2
+00:00:01,792 --> 00:00:03,820
+Let's wire some agents together.
+

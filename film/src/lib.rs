@@ -1,0 +1,281 @@
+//! A talk-to-camera explainer in the Google stage look: one presenter, cut between three placements (full frame on
+//! the blue cyc, a tall picture-in-picture beside the slide card, a small corner square) with hard cuts, while the
+//! slides build inside themselves. Every frame is drawn with Skia at 60 fps.
+//!
+//! Three clocks agree:
+//! * picture: `SCENES` (and `tools/segments.txt`, which `tools/plate.sh` cuts the speaker plate to);
+//! * voice: `VOICE`, ElevenLabs lines placed in the scenes; builds inside scenes land on measured word times.
+//!   All three are generated into `src/cues.rs` by `tools/voice.py`, so a new voice retimes the whole film;
+//! * the speaker plate: plate frame N is film frame N, so every placement is a crop of the same picture.
+pub mod code;
+pub mod cues;
+pub mod kit;
+pub mod slides;
+
+use fframes::{
+    AudioMap, AudioTimestamp, AudioTrack, Color, Duration, FFramesContext, FFramesSyncedVideoFrame, Frame, Scene, Scenes,
+    Svgr, SyncVideoFrameInput, Video,
+};
+use kit::*;
+use std::sync::Arc;
+
+/// One frame of the speaker plate, ready for an <image href>.
+pub type Plate = Arc<fframes::media::PreloadedImageData>;
+
+fframes::include_media_dir!(pub struct FilmMedia, "media");
+
+pub use cues::{SCENES, TOTAL, VOICE};
+
+/// Where the presenter is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Place {
+    Full,
+    Tall,
+    Corner,
+    Off,
+}
+
+pub fn place_of(scene: &str) -> Place {
+    match scene {
+        "Open" | "Bridge" | "Bridge2" | "Close" => Place::Full,
+        "Split" | "Section" => Place::Tall,
+        "Focus" => Place::Corner,
+        _ => Place::Off,
+    }
+}
+
+// The tall PiP: the 3 px frame at (1420, 162) 450 x 756, r36; the picture inside it, and where the plate sits so the
+// crop shows head and chest (the reference crops the same take, 1.15x).
+pub const TALL: (f32, f32, f32, f32, f32) = (1423., 165., 444., 750., 33.);
+pub const TALL_PLATE: (f32, f32, f32, f32) = (541., 79., 2208., 1242.);
+// The corner square: 257 x 258 at (1560, 762), r10; head and shoulders.
+pub const CORNER: (f32, f32, f32, f32, f32) = (1560., 762., 257., 258., 10.);
+pub const CORNER_PLATE: (f32, f32, f32, f32) = (1093., 724., 1190., 670.);
+
+pub fn frames(s: f32) -> usize {
+    (s * FPS).round() as usize
+}
+
+#[derive(Debug)]
+pub struct Shot {
+    name: &'static str,
+    length: usize,
+}
+
+impl Scene for Shot {
+    fn name(&self) -> &'static str {
+        self.name
+    }
+    fn duration(&self) -> Duration<'_> {
+        Duration::Frames(self.length)
+    }
+    fn render_frame<'a>(&'a self, _frame: Frame, _ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
+        // Drawn by Film::render_frame, which owns the speaker plate.
+        Svgr::empty()
+    }
+}
+
+#[derive(Debug)]
+pub struct Film {
+    shots: Vec<Shot>,
+}
+
+impl Default for Film {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Film {
+    pub fn new() -> Self {
+        let shots = SCENES.iter().map(|&(name, a, b)| Shot { name, length: frames(b) - frames(a) }).collect();
+        Film { shots }
+    }
+
+    fn scene_at(g: usize) -> usize {
+        SCENES.iter().position(|s| g < frames(s.2)).unwrap_or(SCENES.len() - 1)
+    }
+
+    /// The presenter in their placement for this scene. `plate` is this frame of the speaker plate.
+    fn speaker(place: Place, plate: Option<Plate>) -> Svgr<'static> {
+        let Some(h) = plate else {
+            // No plate (a decode error): the backdrop blue keeps the frame honest rather than black.
+            return match place {
+                Place::Full => fframes::svgr!(<rect x="0" y="0" width="1920" height="1080" fill="#70A9EC"/>),
+                _ => Svgr::empty(),
+            };
+        };
+        match place {
+            Place::Full => fframes::svgr!(<image href={h} x="0" y="0" width="1920" height="1080"/>),
+            Place::Tall => {
+                let (x, y, w, hh, r) = TALL;
+                let (px, py, pw, ph) = TALL_PLATE;
+                fframes::svgr!(<g>
+                    <defs><clipPath id="tallcam"><rect x={x} y={y} width={w} height={hh} rx={r}/></clipPath></defs>
+                    <g clip-path="url(#tallcam)"><image href={h} x={px} y={py} width={pw} height={ph}/></g>
+                    <rect x={x - 1.5} y={y - 1.5} width={w + 3.} height={hh + 3.} rx={r + 1.5} fill="none" stroke={FRAME} stroke-width="3"/>
+                </g>)
+            }
+            Place::Corner => {
+                let (x, y, w, hh, r) = CORNER;
+                let (px, py, pw, ph) = CORNER_PLATE;
+                fframes::svgr!(<g>
+                    {shadow(x, y, w, hh, r, 1.2, 1.)}
+                    <defs><clipPath id="cornercam"><rect x={x} y={y} width={w} height={hh} rx={r}/></clipPath></defs>
+                    <g clip-path="url(#cornercam)"><image href={h} x={px} y={py} width={pw} height={ph}/></g>
+                </g>)
+            }
+            Place::Off => Svgr::empty(),
+        }
+    }
+
+    pub fn draw(&self, g: usize, plate: Option<Plate>) -> Svgr<'static> {
+        let i = Self::scene_at(g);
+        let (name, a, _) = SCENES[i];
+        let t = (g - frames(a)) as f32 / FPS;
+        let place = place_of(name);
+        let slide = match name {
+            "Split" => slides::split(t),
+            "Section" => slides::section(t),
+            "Code" => code::code(t),
+            "Focus" => slides::focus(t),
+            _ => Svgr::empty(),
+        };
+        let speaker = Self::speaker(place, plate);
+        fframes::svgr!(<g>
+            {slide}
+            {speaker}
+            {lower_third()}
+        </g>)
+    }
+}
+
+/// The name card: always on, never animated (the reference holds it for the whole talk).
+pub fn lower_third() -> Svgr<'static> {
+    let (x, y, w, h) = (48., 905., 484., 137.);
+    // The mark tile: 84 px, a three-colour arc (a neutral placeholder for your own mark).
+    let (mx, my) = (x + 24., y + (h - 6.) / 2. - 42.);
+    fframes::svgr!(<g>
+        {shadow(x, y, w, h, 6., 1.1, 1.)}
+        <defs><clipPath id="ltcard"><rect x={x} y={y} width={w} height={h} rx="6"/></clipPath></defs>
+        <g clip-path="url(#ltcard)">
+            <rect x={x} y={y} width={w} height={h} fill="#FFFFFF"/>
+            {colour_bar(x, y + h - 6., w, 6., [BLUE, RED, YELLOW, GREEN])}
+        </g>
+        <rect x={mx} y={my} width="84" height="84" rx="16" fill="#F1F3F4"/>
+        <g transform={format!("translate({} {})", mx + 14., my + 14.)}>
+            <path d="M8 46 C 14 18, 42 18, 48 46" fill="none" stroke={BLUE} stroke-width="7" stroke-linecap="round"/>
+            <path d="M16 46 C 20 30, 36 30, 40 46" fill="none" stroke={RED} stroke-width="6" stroke-linecap="round"/>
+            <circle cx="28" cy="44" r="5" fill={YELLOW}/>
+        </g>
+        {text(mx + 84. + 24., y + 70., Type::new(SANS, 500, 46., INK).track(-0.3), "start", 1., "Halleluyah")}
+        {text(mx + 84. + 24., y + 106., Type::new(SANS, 400, 28., GREY), "start", 1., "Agents Engineering")}
+    </g>)
+}
+
+impl Video for Film {
+    const FPS: usize = 60;
+    const WIDTH: usize = 1920;
+    const HEIGHT: usize = 1080;
+    const BACKGROUND_COLOR: Color = Color::WHITE;
+
+    fn duration(&self) -> Duration<'_> {
+        Duration::Frames(frames(TOTAL))
+    }
+
+    fn define_scenes(&self) -> Scenes<'_> {
+        Scenes::from(self.shots.iter().map(|s| s as &dyn Scene).collect::<Vec<_>>())
+    }
+
+    fn audio(&self) -> AudioMap<'_> {
+        use AudioTimestamp::Second;
+        let tracks = VOICE
+            .iter()
+            .map(|&(file, at)| AudioTrack::new(file, Second(at)..AudioTimestamp::Eof).voice().gain_db(0.5))
+            .collect::<Vec<_>>();
+        AudioMap::from(tracks)
+    }
+
+    fn render_frame<'a>(&'a self, frame: Frame, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
+        let g = frame.global_index;
+        let place = place_of(SCENES[Self::scene_at(g)].0);
+        let plate = if place == Place::Off {
+            None
+        } else {
+            frame
+                .get_synced_video_frame(ctx, "plate.mp4", &SyncVideoFrameInput::default())
+                .map(|f| f.into_image().href())
+        };
+        fframes::svgr!(<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+            {self.draw(g, plate)}
+        </svg>)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scenes_are_contiguous_and_end_on_the_total() {
+        assert_eq!(SCENES[0].1, 0.);
+        assert!(SCENES.windows(2).all(|w| w[0].2 == w[1].1));
+        assert_eq!(SCENES[SCENES.len() - 1].2, TOTAL);
+    }
+
+    #[test]
+    fn every_scene_is_a_whole_number_of_frames_and_they_sum_to_the_film() {
+        let sum: usize = SCENES.iter().map(|s| frames(s.2) - frames(s.1)).sum();
+        assert_eq!(sum, frames(TOTAL));
+    }
+
+    #[test]
+    fn the_plate_segments_match_the_scenes() {
+        let segs: Vec<(f32, f32, f32)> = include_str!("../tools/segments.txt")
+            .lines()
+            .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
+            .map(|l| {
+                let v: Vec<f32> = l.split_whitespace().take(3).map(|x| x.parse().unwrap()).collect();
+                (v[0], v[1], v[2])
+            })
+            .collect();
+        assert_eq!(segs.len(), SCENES.len());
+        for ((_, a, b), (sa, sb, src)) in SCENES.iter().zip(&segs) {
+            assert!((a - sa).abs() < 1e-4 && (b - sb).abs() < 1e-4, "segment {sa}..{sb} != scene {a}..{b}");
+            assert!(src + (b - a) <= 15.95, "segment {sa}..{sb} runs past the end of the take");
+        }
+    }
+
+    #[test]
+    fn every_voice_line_ends_inside_its_scene() {
+        for (i, ((_, at), spoken)) in VOICE.iter().zip(cues::VOICE_SPOKEN).enumerate() {
+            let (_, a, b) = SCENES[i];
+            assert!(*at >= a && at + spoken <= b + 1e-3, "vo{:02} ({at}..{}) is not inside {a}..{b}", i + 1, at + spoken);
+        }
+    }
+
+    #[test]
+    fn voice_lines_start_inside_the_film_in_order() {
+        assert!(VOICE.windows(2).all(|w| w[0].1 < w[1].1));
+        assert!(VOICE.iter().all(|v| v.1 < TOTAL));
+    }
+
+    #[test]
+    fn the_camera_settles_on_its_target() {
+        let target = |t: f32| if t < 1. { View::new(960., 540., 1.) } else { View::new(700., 400., 2.) };
+        let v = spring_camera(3., 0.8, target);
+        assert!((v.x - 700.).abs() < 1. && (v.y - 400.).abs() < 1. && (v.zoom - 2.).abs() < 0.01, "{v:?}");
+        // Starts gently: a frame after the target jumps, the camera has barely moved.
+        let early = spring_camera(1. + 1. / 60., 0.8, target);
+        assert!((early.x - 960.).abs() < 6., "{early:?}");
+    }
+
+    #[test]
+    fn the_camera_never_overshoots() {
+        let target = |t: f32| if t < 0.5 { View::new(0., 0., 1.) } else { View::new(100., 0., 1.) };
+        for k in 0..240 {
+            let v = spring_camera(0.5 + k as f32 / 60., 0.7, target);
+            assert!(v.x <= 100.001, "overshot at frame {k}: {}", v.x);
+        }
+    }
+}

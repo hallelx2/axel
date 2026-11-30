@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three Ways — Halftone Poster</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Big+Shoulders+Stencil+Display:wght@700;800;900&display=block" rel="stylesheet">
+<style>
+  :root {
+    --paper: #E9EBE7;
+    --navy: #1D2A63;
+    --red: #E8402E;
+    --yellow: #FFDE3B;
+    --letterbox: #101114;
+    --display: "Anton", "Impact", "Haettenschweiler", sans-serif;
+    --stencil: "Big Shoulders Stencil Display", "Anton", "Impact", sans-serif;
+    --margin: 96px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: var(--letterbox); }
+  body { cursor: pointer; -webkit-font-smoothing: antialiased; }
+
+  #stage {
+    position: absolute; left: 0; top: 0;
+    width: 1920px; height: 1080px;
+    transform-origin: 0 0;
+    overflow: hidden;
+    background: var(--paper);
+  }
+  #stage.waiting { visibility: hidden; }
+  .layer { position: absolute; inset: 0; pointer-events: none; }
+
+  /* flat colour block behind the presenter */
+  #block {
+    position: absolute; left: 1140px; top: 300px; width: 700px; height: 820px;
+    background: var(--red);
+    mix-blend-mode: multiply;
+  }
+  #blockKey {
+    position: absolute; left: 1140px; top: 300px; width: 700px; height: 820px;
+    border: 0 solid var(--navy);
+    mix-blend-mode: multiply;
+  }
+
+  /* presenter */
+  #presenter {
+    position: absolute; left: 980px; top: 140px; width: 940px; height: 940px;
+  }
+  #ht {
+    position: absolute; inset: 0; width: 940px; height: 940px;
+    filter: drop-shadow(16px 12px 0 rgba(29, 42, 99, 0.92));
+  }
+  #fallback {
+    position: absolute; inset: 0; width: 940px; height: 940px; display: none;
+    filter: url(#duo) drop-shadow(16px 12px 0 rgba(29, 42, 99, 0.92));
+  }
+  #presenter.fallback #ht { display: none; }
+  #presenter.fallback #fallback { display: block; }
+
+  /* the source video: decoded, never shown directly */
+  #src { position: absolute; left: 0; top: 0; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
+
+  /* title */
+  .title {
+    position: absolute; left: var(--margin); top: 64px;
+    font-family: var(--display); font-weight: 400;
+    font-size: 136px; line-height: 0.94; letter-spacing: -0.01em;
+    text-transform: uppercase; white-space: nowrap;
+  }
+  .title.red { color: var(--red); mix-blend-mode: multiply; }
+  .title.navy { color: var(--navy); mix-blend-mode: multiply; }
+  #rule {
+    position: absolute; left: var(--margin); top: 340px; width: 964px; height: 10px;
+    background: var(--navy); mix-blend-mode: multiply; transform-origin: 0 50%;
+  }
+  #ruleRed {
+    position: absolute; left: var(--margin); top: 340px; width: 964px; height: 10px;
+    background: var(--red); mix-blend-mode: multiply; transform-origin: 0 50%;
+  }
+
+  /* registration marks */
+  .reg { position: absolute; width: 44px; height: 44px; mix-blend-mode: multiply; }
+
+  /* name strip */
+  #name { position: absolute; left: 1140px; top: 944px; }
+  #nameRed, #nameNavy { position: absolute; left: 0; top: 0; width: 392px; height: 64px; mix-blend-mode: multiply; }
+  #nameRed { background: var(--red); }
+  #nameNavy { background: var(--navy); }
+  #nameText {
+    position: absolute; left: 0; top: 0; width: 392px; height: 64px;
+    display: flex; align-items: center; padding-left: 24px;
+    font-family: var(--display); font-size: 44px; line-height: 1; letter-spacing: 0.06em;
+    color: var(--paper); text-transform: uppercase;
+  }
+  #roleTab {
+    position: absolute; left: 0; top: 64px; height: 40px; padding: 0 20px 0 24px;
+    display: flex; align-items: center;
+    background: var(--yellow);
+    font-family: var(--stencil); font-weight: 800; font-size: 24px; letter-spacing: 0.1em;
+    color: var(--navy); text-transform: uppercase; white-space: nowrap;
+  }
+
+  /* play hint, idle mode only */
+  #hint {
+    position: absolute; left: var(--margin); top: 1000px; display: none; align-items: center; gap: 12px;
+    font-family: var(--stencil); font-weight: 800; font-size: 24px; letter-spacing: 0.1em;
+    color: var(--navy); text-transform: uppercase;
+  }
+  #hint i { width: 0; height: 0; border-left: 16px solid var(--red); border-top: 10px solid transparent; border-bottom: 10px solid transparent; }
+  body.idle #hint { display: flex; }
+
+  #grain { position: absolute; inset: 0; width: 1920px; height: 1080px; mix-blend-mode: multiply; opacity: 0.55; pointer-events: none; }
+
+  svg text { font-family: var(--stencil); font-weight: 900; text-transform: uppercase; }
+  .ink-red { mix-blend-mode: multiply; }
+  .ink-navy { mix-blend-mode: multiply; }
+</style>
+</head>
+<body>
+<div id="stage" class="waiting">
+  <div id="block"></div>
+
+  <!-- title: two ink passes -->
+  <div class="title red" id="titleRed">Three ways<br>to wire agents</div>
+  <div class="title navy" id="titleNavy">Three ways<br>to wire agents</div>
+  <div id="ruleRed"></div>
+  <div id="rule"></div>
+
+  <!-- diagrams -->
+  <svg id="dia" class="layer" width="1920" height="1080" viewBox="0 0 1920 1080"></svg>
+
+  <!-- presenter -->
+  <div id="presenter">
+    <canvas id="ht" width="940" height="940"></canvas>
+    <img id="fallback" alt="Halleluyah, the presenter" src="speaker-7.png">
+  </div>
+
+  <!-- name strip -->
+  <div id="name">
+    <div id="nameRed"></div>
+    <div id="nameNavy"></div>
+    <div id="nameText">Halleluyah</div>
+    <div id="roleTab">Agents Engineering</div>
+  </div>
+
+  <svg class="reg" id="reg1" viewBox="0 0 44 44" style="left:1806px;top:44px"><circle cx="22" cy="22" r="12" fill="none" stroke="#1D2A63" stroke-width="3"/><path d="M22 0v44M0 22h44" stroke="#1D2A63" stroke-width="3"/></svg>
+  <svg class="reg" id="reg1r" viewBox="0 0 44 44" style="left:1806px;top:44px"><circle cx="22" cy="22" r="12" fill="none" stroke="#E8402E" stroke-width="3"/><path d="M22 0v44M0 22h44" stroke="#E8402E" stroke-width="3"/></svg>
+
+  <div id="hint"><i></i>Click or press Space to play</div>
+
+  <canvas id="grain" width="1920" height="1080"></canvas>
+</div>
+
+<video id="src" preload="auto" playsinline poster="speaker-7.png"></video>
+
+<!-- fallback duotone, used only if the browser blocks reading video pixels -->
+<svg width="0" height="0" style="position:absolute">
+  <filter id="duo" color-interpolation-filters="sRGB">
+    <feColorMatrix type="matrix" values="0.3 0.59 0.11 0 0  0.3 0.59 0.11 0 0  0.3 0.59 0.11 0 0  0 0 0 1 0"/>
+    <feComponentTransfer>
+      <feFuncR type="table" tableValues="0.114 0.91 0.914"/>
+      <feFuncG type="table" tableValues="0.165 0.25 0.922"/>
+      <feFuncB type="table" tableValues="0.388 0.18 0.906"/>
+    </feComponentTransfer>
+  </filter>
+</svg>
+
+<script>
+(() => {
+"use strict";
+
+/* ---------- constants ---------- */
+const C = { paper: "#E9EBE7", navy: "#1D2A63", red: "#E8402E", yellow: "#FFDE3B" };
+const SVGNS = "http://www.w3.org/2000/svg";
+const DUR = 9.8;
+const W = {
+  title: 0.25, seq: 1.41, par: 3.58, hier: 6.23, pick: 8.47
+};
+
+/* ---------- maths: every value is a pure function of t ---------- */
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const prog = (t, t0, d) => clamp((t - t0) / d);
+const easeOutCubic = x => 1 - Math.pow(1 - x, 3);
+const easeOutExpo = x => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * x));
+const easeInOutCubic = x => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const easeInCubic = x => x * x * x;
+// damped spring, 0 -> 1 with a small overshoot, settles in ~0.6s
+const spring = (t, t0, k = 1) => {
+  const x = Math.max(0, t - t0) * k;
+  if (x <= 0) return 0;
+  return 1 - Math.exp(-7.5 * x) * Math.cos(10.5 * x);
+};
+const lerp = (a, b, x) => a + (b - a) * x;
+
+// slow ink drift: red plate sits off the navy plate by a few px
+function misreg(t) {
+  return { x: 3.2 + 1.4 * Math.sin(0.83 * t + 0.6), y: 2.4 + 1.1 * Math.sin(0.61 * t + 2.1) };
+}
+
+/* ---------- stage fit (letterbox) ---------- */
+const stage = document.getElementById("stage");
+function fit() {
+  const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+  const x = (innerWidth - 1920 * s) / 2, y = (innerHeight - 1080 * s) / 2;
+  stage.style.transform = `translate(${x}px, ${y}px) scale(${s})`;
+  fitScale = s;
+}
+let fitScale = 1;
+addEventListener("resize", fit);
+fit();
+
+/* ---------- paper grain (static, seeded) ---------- */
+(function grain() {
+  const cv = document.getElementById("grain");
+  const g = cv.getContext("2d");
+  const img = g.createImageData(1920, 1080);
+  let s = 1234567;
+  const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = rnd();
+    let v = 255 - r * 26;
+    if (r > 0.9965) v -= 70;           // specks
+    d[i] = v; d[i + 1] = v; d[i + 2] = v - 2; d[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  // a few long paper fibres
+  g.globalAlpha = 0.18; g.strokeStyle = "#8a8f96"; g.lineWidth = 1;
+  for (let i = 0; i < 140; i++) {
+    const x = rnd() * 1920, y = rnd() * 1080, a = rnd() * Math.PI, l = 8 + rnd() * 26;
+    g.beginPath(); g.moveTo(x, y);
+    g.quadraticCurveTo(x + Math.cos(a) * l * 0.5 + 3, y + Math.sin(a) * l * 0.5 - 3, x + Math.cos(a) * l, y + Math.sin(a) * l);
+    g.stroke();
+  }
+  // uneven ink: soft blotches that read as an imperfect squeegee pull
+  g.globalAlpha = 1;
+  for (let i = 0; i < 60; i++) {
+    const x = rnd() * 1920, y = rnd() * 1080, r = 60 + rnd() * 220;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, "rgba(255,255,255,0.10)");
+    gr.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+})();
+
+/* ---------- diagram construction ---------- */
+const dia = document.getElementById("dia");
+const defs = document.createElementNS(SVGNS, "defs");
+dia.appendChild(defs);
+const el = (tag, attrs = {}, parent) => {
+  const n = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(n);
+  return n;
+};
+let clipId = 0;
+
+const DX = 360;             // diagram column left edge
+const DW = 680;             // diagram column width
+const BANDS = [
+  { key: "seq",  num: "01", name: "Sequential",   y: 384, t: W.seq },
+  { key: "par",  num: "02", name: "Parallel",     y: 574, t: W.par },
+  { key: "hier", num: "03", name: "Hierarchical", y: 764, t: W.hier },
+];
+const BH = 160;
+
+// chamfered stencil block
+function blockPath(w, h, c = 10) {
+  return `M${c},0 H${w - c} L${w},${c} V${h - c} L${w - c},${h} H${c} L0,${h - c} V${c} Z`;
+}
+
+const bandGroups = {};
+const nodes = [];   // {g, redShape, navyClip, w, h, t0}
+const edges = [];   // {red, navy, head, len, t0, d}
+const pulses = [];
+
+function makeBand(b) {
+  const g = el("g", { transform: `translate(0, ${b.y})` }, dia);
+  bandGroups[b.key] = g;
+  // header: big red numeral + navy name, printed in two passes
+  const hdr = el("g", {}, g);
+  const cid = "c" + (clipId++);
+  const cp = el("clipPath", { id: cid }, defs);
+  const cr = el("rect", { x: 0, y: -20, width: 0, height: 200 }, cp);
+  const hg = el("g", { "clip-path": `url(#${cid})` }, hdr);
+  const num = el("text", { x: 96, y: 74, fill: C.red, class: "ink-red",
+    style: "font-family:var(--display);font-weight:400;font-size:96px;letter-spacing:-0.02em;text-transform:none" }, hg);
+  num.textContent = b.num;
+  const nm = el("text", { x: 98, y: 124, fill: C.navy, class: "ink-navy",
+    style: "font-family:var(--display);font-weight:400;font-size:40px;letter-spacing:0.06em" }, hg);
+  nm.textContent = b.name.toUpperCase();
+  b.hdrClip = cr; b.hdrGroup = hdr; b.num = num;
+  // band baseline tick
+  const tick = el("rect", { x: 96, y: BH + 12, width: 964, height: 3, fill: C.navy, opacity: 0.0 }, g);
+  b.tick = tick;
+  const body = el("g", { transform: `translate(${DX}, 0)` }, g);
+  b.body = body;
+  b.edgeLayer = el("g", {}, body);
+  b.pulseLayer = el("g", {}, body);
+  b.nodeLayer = el("g", {}, body);
+  b.fxLayer = el("g", {}, body);
+}
+BANDS.forEach(makeBand);
+const band = k => BANDS.find(b => b.key === k);
+
+function addNode(bk, id, label, x, y, w, h, t0, size = 30) {
+  const b = band(bk);
+  const g = el("g", { transform: `translate(${x}, ${y})` }, b.nodeLayer);
+  const inner = el("g", {}, g);
+  const red = el("path", { d: blockPath(w, h), fill: C.red, class: "ink-red" }, inner);
+  const cid = "c" + (clipId++);
+  const cp = el("clipPath", { id: cid }, defs);
+  const clipRect = el("rect", { x: -4, y: -4, width: 0, height: h + 8 }, cp);
+  const cidR = "c" + (clipId++);
+  const cpR = el("clipPath", { id: cidR }, defs);
+  const clipRectR = el("rect", { x: -4, y: -4, width: 0, height: h + 8 }, cpR);
+  red.setAttribute("clip-path", `url(#${cidR})`);
+  const navyG = el("g", { "clip-path": `url(#${cid})` }, inner);
+  const navy = el("path", { d: blockPath(w, h), fill: C.navy, class: "ink-navy" }, navyG);
+  // chosen flood (hidden until used)
+  const cidY = "c" + (clipId++);
+  const cpY = el("clipPath", { id: cidY }, defs);
+  const clipRectY = el("rect", { x: -4, y: -4, width: 0, height: h + 8 }, cpY);
+  const flood = el("path", { d: blockPath(w, h), fill: C.yellow }, navyG);
+  flood.setAttribute("clip-path", `url(#${cidY})`);
+  const txt = el("text", { x: w / 2, y: h / 2 + size * 0.36, "text-anchor": "middle", fill: C.paper,
+    style: `font-family:var(--display);font-weight:400;font-size:${size}px;letter-spacing:0.07em` }, navyG);
+  txt.textContent = label;
+  const txtY = el("text", { x: w / 2, y: h / 2 + size * 0.36, "text-anchor": "middle", fill: C.navy,
+    style: `font-family:var(--display);font-weight:400;font-size:${size}px;letter-spacing:0.07em` }, navyG);
+  txtY.textContent = label;
+  txtY.setAttribute("clip-path", `url(#${cidY})`);
+  const n = { id, bk, g, inner, red, clipRect, clipRectR, clipRectY, x, y, w, h, t0, opacity: 1 };
+  nodes.push(n);
+  return n;
+}
+const N = id => nodes.find(n => n.id === id);
+
+// edge = chunky stencil stroke between points, drawn as a pass
+function addEdge(bk, id, pts, t0, d = 0.3, head = true) {
+  const b = band(bk);
+  const dstr = "M" + pts.map(p => p.join(",")).join(" L");
+  const g = el("g", {}, b.edgeLayer);
+  const red = el("path", { d: dstr, fill: "none", stroke: C.red, "stroke-width": 10, "stroke-linecap": "butt", "stroke-linejoin": "miter", class: "ink-red" }, g);
+  const navy = el("path", { d: dstr, fill: "none", stroke: C.navy, "stroke-width": 10, "stroke-linecap": "butt", "stroke-linejoin": "miter", class: "ink-navy" }, g);
+  const hl = el("path", { d: dstr, fill: "none", stroke: C.yellow, "stroke-width": 0, "stroke-linecap": "butt", "stroke-linejoin": "miter" }, g);
+  const len = navy.getTotalLength();
+  [red, navy, hl].forEach(p => { p.setAttribute("stroke-dasharray", `${len} ${len}`); p.setAttribute("stroke-dashoffset", len); });
+  let h = null;
+  if (head) {
+    const [x1, y1] = pts[pts.length - 2], [x2, y2] = pts[pts.length - 1];
+    const a = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+    h = el("g", { transform: `translate(${x2},${y2}) rotate(${a})` }, g);
+    const hi = el("path", { d: "M-22,-15 L2,0 L-22,15 Z", fill: C.navy, class: "ink-navy" }, h);
+    h.inner = hi;
+  }
+  const e = { id, bk, g, red, navy, hl, head: h, len, t0, d, pts };
+  edges.push(e);
+  return e;
+}
+const E = id => edges.find(e => e.id === id);
+
+/* --- pattern 1: sequential --- */
+{
+  const h = 64, y = (BH - h) / 2 + 6, w = 118, gap = (DW - 4 * w) / 3;
+  const xs = [0, 1, 2, 3].map(i => i * (w + gap));
+  const labels = ["Input", "LLM", "LLM", "Output"];
+  labels.forEach((l, i) => addNode("seq", "s" + i, l, xs[i], y, w, h, W.seq + 0.10 + i * 0.24));
+  for (let i = 0; i < 3; i++) {
+    addEdge("seq", "se" + i, [[xs[i] + w + 6, y + h / 2], [xs[i + 1] - 6, y + h / 2]], W.seq + 0.22 + i * 0.24, 0.22);
+  }
+  const path = el("path", { d: `M${w / 2},${y + h / 2} L${xs[3] + w / 2},${y + h / 2}`, fill: "none", stroke: "none" }, band("seq").fxLayer);
+  pulses.push({ bk: "seq", paths: [path], start: W.seq + 1.12, period: 1.05 });
+}
+
+/* --- pattern 2: parallel --- */
+{
+  const inW = 132, inH = 64, mW = 120, mH = 42, agW = 214, agH = 64;
+  const cy = (BH) / 2 + 6;
+  const inX = 0, mX = 252, agX = DW - agW;
+  const mYs = [cy - 21 - 56, cy - 21, cy - 21 + 56];
+  addNode("par", "pIn", "Input", inX, cy - inH / 2, inW, inH, W.par + 0.08);
+  mYs.forEach((my, i) => addNode("par", "pm" + i, "LLM", mX, my, mW, mH, W.par + 0.42 + i * 0.04, 26));
+  addNode("par", "pAg", "Aggregator", agX, cy - agH / 2, agW, agH, W.par + 1.02);
+  mYs.forEach((my, i) => {
+    const mc = my + mH / 2;
+    addEdge("par", "pf" + i, [[inX + inW + 6, cy], [inX + inW + 52, cy], [inX + inW + 52, mc], [mX - 8, mc]], W.par + 0.24 + i * 0.04, 0.26);
+    addEdge("par", "pj" + i, [[mX + mW + 6, mc], [agX - 40, mc], [agX - 40, cy], [agX - 8, cy]], W.par + 0.72 + i * 0.04, 0.3);
+  });
+  const paths = mYs.map(my => {
+    const mc = my + mH / 2;
+    return el("path", { d: `M${inW / 2},${cy} L${inX + inW + 52},${cy} L${inX + inW + 52},${mc} L${mX + mW + 6},${mc} L${agX - 40},${mc} L${agX - 40},${cy} L${agX + agW / 2},${cy}`, fill: "none", stroke: "none" }, band("par").fxLayer);
+  });
+  pulses.push({ bk: "par", paths, start: W.par + 1.4, period: 1.25 });
+}
+
+/* --- pattern 3: hierarchical --- */
+{
+  const rW = 190, rH = 54, sW = 214, sH = 54;
+  const rX = (DW - rW) / 2, rY = 0;
+  const sY = 132;
+  const sXs = [0, (DW - sW) / 2, DW - sW];
+  addNode("hier", "hR", "Router", rX, rY, rW, rH, W.hier + 0.08);
+  sXs.forEach((sx, i) => addNode("hier", "hs" + i, "Specialist", sx, sY, sW, sH, W.hier + 0.62 + i * 0.05, 28));
+  const midY = rY + rH + 30;
+  sXs.forEach((sx, i) => {
+    const c = sx + sW / 2;
+    addEdge("hier", "he" + i, [[DW / 2, rY + rH + 6], [DW / 2, midY], [c, midY], [c, sY - 8]], W.hier + 0.32 + i * 0.05, 0.3);
+  });
+  const p = el("path", { d: `M${DW / 2},${rY + rH / 2} L${DW / 2},${sY + sH / 2}`, fill: "none", stroke: "none" }, band("hier").fxLayer);
+  pulses.push({ bk: "hier", paths: [p], start: W.pick - 0.02, period: 0.42, once: true });
+  // "chosen" stamp
+  const st = el("g", {}, band("hier").fxLayer);
+  const stInner = el("g", {}, st);
+  el("rect", { x: -62, y: -20, width: 124, height: 40, fill: "none", stroke: C.red, "stroke-width": 4, class: "ink-red" }, stInner);
+  const stT = el("text", { x: 0, y: 10, "text-anchor": "middle", fill: C.red, class: "ink-red",
+    style: "font-family:var(--display);font-weight:400;font-size:28px;letter-spacing:0.1em" }, stInner);
+  stT.textContent = "PICKED";
+  band("hier").stamp = { g: st, inner: stInner, x: sXs[1] + sW + 6, y: sY + sH + 6 };
+}
+
+// pulse dots
+pulses.forEach(p => {
+  p.dots = p.paths.map(() => {
+    const g = el("g", {}, band(p.bk).pulseLayer);
+    el("circle", { r: 15, fill: C.navy }, g);
+    el("circle", { r: 10, fill: C.yellow }, g);
+    return g;
+  });
+  p.lens = p.paths.map(pp => pp.getTotalLength());
+});
+
+/* ---------- per-frame rendering of the slide ---------- */
+const $ = id => document.getElementById(id);
+const titleRed = $("titleRed"), titleNavy = $("titleNavy"), rule = $("rule"), ruleRed = $("ruleRed");
+const blockEl = $("block");
+const presenter = $("presenter");
+const nameEl = $("name"), nameRed = $("nameRed"), nameNavy = $("nameNavy"), nameText = $("nameText"), roleTab = $("roleTab");
+const reg1 = $("reg1"), reg1r = $("reg1r");
+
+function wipe(p) { return `inset(-20px ${(1 - p) * 100}% -20px -20px)`; }
+
+function renderSlide(t) {
+  const m = misreg(t);
+
+  /* title: red pass, then navy pass settles into register */
+  const tr = easeOutExpo(prog(t, W.title, 0.42));
+  const tn = easeOutExpo(prog(t, W.title + 0.14, 0.46));
+  const sN = spring(t, W.title + 0.14);
+  titleRed.style.clipPath = wipe(tr);
+  titleRed.style.transform = `translate(${m.x + 2}px, ${m.y + 2}px)`;
+  titleNavy.style.clipPath = wipe(tn);
+  titleNavy.style.transform = `translate(${lerp(-26, 0, sN)}px, 0)`;
+  titleRed.style.opacity = tr > 0 ? 1 : 0;
+  titleNavy.style.opacity = tn > 0 ? 1 : 0;
+
+  const rp = easeInOutCubic(prog(t, W.title + 0.36, 0.5));
+  ruleRed.style.transform = `translate(${m.x}px, ${m.y}px) scaleX(${easeInOutCubic(prog(t, W.title + 0.3, 0.5))})`;
+  rule.style.transform = `scaleX(${rp})`;
+
+  /* registration mark */
+  const rg = easeOutCubic(prog(t, 0.1, 0.4));
+  reg1.style.opacity = rg; reg1r.style.opacity = rg;
+  reg1r.style.transform = `translate(${m.x}px, ${m.y}px)`;
+
+  /* red block: rises in as a flat pass, slight parallax */
+  const bp = spring(t, 0.0, 0.9);
+  const bx = Math.sin(t * 0.42) * 4;
+  blockEl.style.transform = `translate(${bx + m.x * 0.5}px, ${lerp(140, 0, clamp(bp, 0, 1.2))}px)`;
+
+  /* presenter parallax: moves against the block */
+  const px = -Math.sin(t * 0.42) * 7, py = Math.sin(t * 0.33) * 3;
+  presenter.style.transform = `translate(${px}px, ${py}px)`;
+
+  /* name strip */
+  const nr = easeOutExpo(prog(t, 0.55, 0.45)), nn = easeOutExpo(prog(t, 0.66, 0.45));
+  nameRed.style.clipPath = wipe(nr);
+  nameRed.style.transform = `translate(${m.x + 4}px, ${m.y + 3}px)`;
+  nameNavy.style.clipPath = wipe(nn);
+  nameText.style.clipPath = wipe(nn);
+  nameText.style.transform = `translateX(${lerp(-14, 0, spring(t, 0.66))}px)`;
+  const rt = easeOutExpo(prog(t, 0.86, 0.4));
+  roleTab.style.clipPath = wipe(rt);
+
+  /* bands */
+  BANDS.forEach((b, i) => {
+    const hp = easeOutExpo(prog(t, b.t, 0.5));
+    b.hdrClip.setAttribute("width", 1000 * hp);
+    b.num.setAttribute("transform", `translate(${m.x}, ${m.y})`);
+    b.tick.setAttribute("opacity", 0);
+    // dimming: earlier bands step back when the next one starts
+    const next = BANDS[i + 1];
+    let op = 1;
+    if (next) op = lerp(1, 0.4, easeInOutCubic(prog(t, next.t - 0.05, 0.45)));
+    b.body.setAttribute("opacity", op);
+    b.hdrGroup.setAttribute("opacity", lerp(1, 0.55, 1 - (op - 0.4) / 0.6));
+  });
+
+  /* nodes: red pass wipes first, navy pass follows and springs into scale */
+  nodes.forEach(n => {
+    const pr = easeOutExpo(prog(t, n.t0, 0.3));
+    const pn = easeOutExpo(prog(t, n.t0 + 0.08, 0.32));
+    const sc = lerp(0.9, 1, clamp(spring(t, n.t0 + 0.08), 0, 1.06));
+    n.clipRectR.setAttribute("width", (n.w + 8) * pr);
+    n.clipRect.setAttribute("width", (n.w + 8) * pn);
+    n.red.setAttribute("transform", `translate(${m.x}, ${m.y})`);
+    n.inner.setAttribute("transform", `translate(${n.w / 2}, ${n.h / 2}) scale(${pn > 0 ? sc : 0.9}) translate(${-n.w / 2}, ${-n.h / 2})`);
+    n.g.style.visibility = pr > 0 ? "visible" : "hidden";
+  });
+
+  /* edges draw as a pass */
+  edges.forEach(e => {
+    const pr = easeInOutCubic(prog(t, e.t0 - 0.04, e.d));
+    const pn = easeInOutCubic(prog(t, e.t0, e.d));
+    e.red.setAttribute("stroke-dashoffset", e.len * (1 - pr));
+    e.navy.setAttribute("stroke-dashoffset", e.len * (1 - pn));
+    e.red.setAttribute("transform", `translate(${m.x}, ${m.y})`);
+    if (e.head) {
+      const hp = clamp(spring(t, e.t0 + e.d * 0.85, 1.2), 0, 1.15);
+      e.head.inner.setAttribute("transform", `scale(${hp})`);
+      e.head.style.visibility = hp > 0.001 ? "visible" : "hidden";
+    }
+    e.g.style.visibility = pr > 0 ? "visible" : "hidden";
+  });
+
+  /* pulses */
+  pulses.forEach(p => {
+    const vis = t >= p.start;
+    p.dots.forEach((d, j) => {
+      if (!vis) { d.style.visibility = "hidden"; return; }
+      let u;
+      if (p.once) u = clamp((t - p.start) / p.period);
+      else u = ((t - p.start) / p.period) % 1;
+      const pt = p.paths[j].getPointAtLength(u * p.lens[j]);
+      // fade in/out at the ends of each trip
+      const a = p.once ? (u >= 1 ? 0 : clamp(u * 8)) : Math.min(clamp(u * 8), clamp((1 - u) * 8));
+      const born = easeOutCubic(prog(t, p.start, 0.15));
+      d.setAttribute("transform", `translate(${pt.x}, ${pt.y}) scale(${born})`);
+      d.style.visibility = "visible";
+      d.setAttribute("opacity", a);
+    });
+  });
+
+  /* the pick: router chooses the middle specialist */
+  const pk = prog(t, W.pick + 0.28, 0.4);
+  const chosen = N("hs1");
+  chosen.clipRectY.setAttribute("width", (chosen.w + 8) * easeOutExpo(pk));
+  const che = E("he1");
+  const hlp = easeInOutCubic(prog(t, W.pick, 0.34));
+  che.hl.setAttribute("stroke-width", 6);
+  che.hl.setAttribute("stroke-dashoffset", che.len * (1 - hlp));
+  che.navy.setAttribute("stroke-width", lerp(10, 16, easeOutCubic(prog(t, W.pick, 0.3))));
+  che.hl.style.visibility = hlp > 0 ? "visible" : "hidden";
+  const dimOthers = lerp(1, 0.32, easeInOutCubic(prog(t, W.pick + 0.2, 0.4)));
+  ["hs0", "hs2"].forEach(id => N(id).g.setAttribute("opacity", dimOthers));
+  ["he0", "he2"].forEach(id => E(id).g.setAttribute("opacity", dimOthers));
+  const cs = spring(t, W.pick + 0.6, 1.1);
+  const stp = band("hier").stamp;
+  stp.g.setAttribute("transform", `translate(${stp.x}, ${stp.y}) rotate(-8)`);
+  stp.inner.setAttribute("transform", `scale(${lerp(1.6, 1, clamp(cs, 0, 1.1))})`);
+  stp.g.setAttribute("opacity", easeOutCubic(prog(t, W.pick + 0.6, 0.18)));
+}
+
+/* ---------- halftone presenter (WebGL) ---------- */
+const video = $("src");
+const cv = $("ht");
+let gl = null, prog_ = null, tex = null, uni = {}, glOK = false;
+
+const VS = `attribute vec2 p; varying vec2 v; void main(){ v = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }`;
+const FS = `
+precision highp float;
+varying vec2 v;
+uniform sampler2D uTex;
+uniform vec2 uRes;      // canvas pixels
+uniform float uK;       // canvas px per stage px
+uniform vec2 uMis;      // red plate offset, stage px
+uniform float uT;
+const vec3 PAPER = vec3(0.914, 0.922, 0.906);
+const vec3 RED   = vec3(0.910, 0.251, 0.180);
+const vec3 NAVY  = vec3(0.114, 0.165, 0.388);
+
+vec4 src(vec2 px){
+  vec2 uv = px / uRes;
+  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec4(0.0);
+  return texture2D(uTex, uv);
+}
+float lum(vec4 c){ return dot(c.rgb, vec3(0.299, 0.587, 0.114)); }
+
+// one amplitude-modulated dot screen; tone read at the cell centre
+float screenInk(vec2 px, float ang, float cell, float lo, float hi, float gam){
+  float c = cos(ang), s = sin(ang);
+  vec2 r = vec2(c * px.x + s * px.y, -s * px.x + c * px.y);
+  vec2 cc = (floor(r / cell) + 0.5) * cell;
+  vec2 cpx = vec2(c * cc.x - s * cc.y, s * cc.x + c * cc.y);
+  vec4 t = src(cpx);
+  if (t.a < 0.5) return 0.0;
+  float L = pow(clamp((lum(t) - 0.03) / 0.55, 0.0, 1.0), 0.55);
+  float cov = pow(clamp((hi - L) / (hi - lo), 0.0, 1.0), gam);
+  float rad = sqrt(cov) * cell * 0.74;
+  float d = length(r - cc);
+  float aa = 0.9 * uK;
+  return 1.0 - smoothstep(rad - aa, rad + aa, d);
+}
+
+void main(){
+  vec2 px = vec2(v.x, 1.0 - v.y) * uRes;           // top-left origin
+  vec4 here = src(px);
+  float a = smoothstep(0.25, 0.75, here.a);
+  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }
+  float k = uK;
+  // navy key plate: fine 45deg screen, carries shadows and features
+  float navy = screenInk(px, 0.7854, 5.5 * k, 0.06, 0.50, 1.15);
+  // red plate: coarser 15deg screen, mid-tones, printed slightly off register
+  vec2 pr = px - uMis * k;
+  float red = screenInk(pr, 0.2618, 8.0 * k, 0.12, 1.00, 0.95);
+  vec3 col = PAPER;
+  col *= mix(vec3(1.0), RED, red);
+  col *= mix(vec3(1.0), NAVY, navy * 0.96);
+  gl_FragColor = vec4(col, a);
+}`;
+
+function initGL() {
+  try {
+    gl = cv.getContext("webgl", { premultipliedAlpha: false, alpha: true, preserveDrawingBuffer: true, antialias: false });
+    if (!gl) return false;
+    const sh = (type, srcTxt) => { const s = gl.createShader(type); gl.shaderSource(s, srcTxt); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+    prog_ = gl.createProgram();
+    gl.attachShader(prog_, sh(gl.VERTEX_SHADER, VS));
+    gl.attachShader(prog_, sh(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(prog_);
+    if (!gl.getProgramParameter(prog_, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog_));
+    gl.useProgram(prog_);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog_, "p");
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    ["uTex", "uRes", "uK", "uMis", "uT"].forEach(n => uni[n] = gl.getUniformLocation(prog_, n));
+    return true;
+  } catch (err) { console.warn("halftone disabled:", err); return false; }
+}
+
+function sizeCanvas() {
+  const k = Math.max(1, Math.min(2.5, fitScale * (devicePixelRatio || 1)));
+  const px = Math.round(940 * k);
+  if (cv.width !== px) { cv.width = px; cv.height = px; }
+  return k;
+}
+
+function useFallback() {
+  glOK = false;
+  presenter.classList.add("fallback");
+  // show the live video itself through the duotone filter
+  const fb = $("fallback");
+  if (fb.tagName !== "VIDEO") {
+    // swap the still for the live video stream drawn by the browser
+    const live = video;
+    live.style.cssText = "position:absolute;inset:0;width:940px;height:940px;opacity:1;filter:url(#duo) drop-shadow(16px 12px 0 rgba(29,42,99,0.92))";
+    presenter.appendChild(live);
+    fb.style.display = "none";
+  }
+}
+
+function drawPresenter(t) {
+  if (!glOK || video.readyState < 2) return;
+  const k = sizeCanvas();
+  try {
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
+  } catch (err) {
+    console.warn("video pixels unavailable, using duotone fallback:", err);
+    useFallback();
+    return;
+  }
+  const m = misreg(t);
+  gl.viewport(0, 0, cv.width, cv.height);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.uniform1i(uni.uTex, 0);
+  gl.uniform2f(uni.uRes, cv.width, cv.height);
+  gl.uniform1f(uni.uK, k);
+  gl.uniform2f(uni.uMis, m.x * 1.1, m.y * 1.1);
+  gl.uniform1f(uni.uT, t);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+
+/* ---------- the one clock ---------- */
+const params = new URLSearchParams(location.search);
+const tParam = params.has("t") ? parseFloat(params.get("t")) : null;
+const frozen = tParam !== null && isFinite(tParam);
+let idle = !frozen;      // before first play, show the finished poster
+const IDLE_T = 9.6;
+let sceneReady = false;
+
+function currentT() { return video.currentTime; }
+
+function frame() {
+  const t = currentT();
+  renderSlide(t);
+  drawPresenter(t);
+  requestAnimationFrame(frame);
+}
+
+function drawNow() {
+  const t = currentT();
+  renderSlide(t);
+  drawPresenter(t);
+}
+
+function seekTo(T) {
+  return new Promise(res => {
+    const done = () => { video.removeEventListener("seeked", done); res(); };
+    video.addEventListener("seeked", done);
+    video.currentTime = T;
+  });
+}
+
+// Load the clip into memory so seeking is exact on any server and pixels stay readable.
+async function attachSource() {
+  try {
+    const r = await fetch("speaker.webm");
+    if (!r.ok) throw new Error(r.status);
+    video.src = URL.createObjectURL(await r.blob());
+  } catch (_) {
+    video.src = "speaker.webm";
+  }
+}
+
+async function boot() {
+  await attachSource();
+  glOK = initGL();
+  if (!glOK) useFallback();
+  await new Promise(res => (video.readyState >= 1 ? res() : video.addEventListener("loadedmetadata", res, { once: true })));
+  try { await document.fonts.ready; } catch (_) {}
+  video.muted = true;
+  if (frozen) {
+    await seekTo(clamp(tParam, 0, video.duration || DUR));
+  } else {
+    document.body.classList.add("idle");
+    await seekTo(IDLE_T);
+  }
+  // make sure the seeked frame is decoded before the first draw
+  if (video.readyState < 2) await new Promise(r => video.addEventListener("canplay", r, { once: true }));
+  drawNow();
+  stage.classList.remove("waiting");
+  sceneReady = true;
+  document.documentElement.dataset.ready = "1";
+  requestAnimationFrame(frame);
+}
+
+async function play() {
+  if (!sceneReady) return;
+  document.body.classList.remove("idle");
+  idle = false;
+  video.pause();
+  video.muted = false;
+  await seekTo(0);
+  try { await video.play(); } catch (err) { video.muted = true; try { await video.play(); } catch (_) {} }
+}
+
+addEventListener("click", play);
+addEventListener("keydown", e => { if (e.code === "Space") { e.preventDefault(); play(); } });
+video.addEventListener("ended", () => { video.pause(); });
+
+boot();
+})();
+</script>
+</body>
+</html>

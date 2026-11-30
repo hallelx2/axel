@@ -1,0 +1,95 @@
+<template>
+  <style>
+    @font-face { font-family: "Google Sans"; src: url("assets/fonts/GoogleSans-400.woff2") format("woff2"); font-weight: 400; }
+    @font-face { font-family: "Google Sans"; src: url("assets/fonts/GoogleSans-500.woff2") format("woff2"); font-weight: 500; }
+    @font-face { font-family: "Google Sans"; src: url("assets/fonts/GoogleSans-700.woff2") format("woff2"); font-weight: 700; }
+    #root { position: absolute; inset: 0; background: #ffffff; font-family: "Google Sans", sans-serif; color: #1f1f1f; }
+    #split-card { position: absolute; left: 48px; top: 162px; width: 1344px; height: 756px; border: 3px solid #252525; border-radius: 36px; background: #ffffff; overflow: hidden; }
+    #split-pipframe { position: absolute; left: 1420px; top: 162px; width: 450px; height: 756px; border: 3px solid #252525; border-radius: 36px; overflow: hidden;
+      background: radial-gradient(700px 900px at 80% 95%, #8cc6fc 0%, rgba(140,198,252,0) 70%), radial-gradient(500px 600px at 0% 0%, #5e9be4 0%, rgba(94,155,228,0) 70%), #70a9ec; }
+    #split-title { position: absolute; left: 0; right: 0; top: 52px; text-align: center; font-size: 56px; font-weight: 500; letter-spacing: -0.5px; }
+    .pat { position: absolute; top: 140px; width: 362px; background: #fff; box-shadow: 0 2px 10px rgba(60,64,67,.18), 0 1px 3px rgba(60,64,67,.12); }
+    .pat .hd { height: 38px; line-height: 38px; text-align: center; color: #fff; font-size: 24px; font-weight: 400; }
+    .pat .dg { margin: 12px 28px 0; height: 104px; border: 2px solid; }
+    .pat .dg svg { display: block; width: 100%; height: 100%; }
+    .pat .cap { padding: 12px 18px 16px; text-align: center; font-size: 17px; line-height: 1.35; color: #3c4043; }
+    .kind { position: absolute; top: 388px; width: 270px; height: 290px; background: #fff; box-shadow: 0 2px 10px rgba(60,64,67,.18), 0 1px 3px rgba(60,64,67,.12); }
+    .kind .nm { height: 66px; line-height: 66px; text-align: center; font-size: 28px; font-weight: 500; border-bottom: 2px solid #dadce0; margin: 0 0 0; }
+    .kind svg { display: block; width: 270px; height: 224px; }
+  </style>
+  <div id="root" data-composition-id="split" data-width="1920" data-height="1080">
+    <div id="split-card">
+      <div id="split-title">Three ways to wire agents</div>
+
+      <!-- row 1: pattern cards, header colour = the concept's colour -->
+      <div class="pat" id="split-p1" style="left:56px">
+        <div class="hd" style="background:#4285F4">Sequential</div>
+        <div class="dg" style="border-color:#4285F4"><svg viewBox="0 0 300 100">
+          <line x1="22" y1="58" x2="278" y2="58" stroke="#4285F4" stroke-width="3"/>
+          <circle cx="22" cy="58" r="10" fill="#4285F4"/><circle cx="112" cy="58" r="20" fill="#174EA6"/><circle cx="196" cy="58" r="20" fill="#174EA6"/><circle cx="278" cy="58" r="10" fill="#4285F4"/>
+          <text x="112" y="63" text-anchor="middle" font-size="12" fill="#fff" font-family="Google Sans">LLM</text><text x="196" y="63" text-anchor="middle" font-size="12" fill="#fff" font-family="Google Sans">LLM</text>
+          <text x="10" y="26" font-size="15" fill="#3c4043" font-family="Google Sans">Input</text><text x="290" y="26" font-size="15" text-anchor="end" fill="#3c4043" font-family="Google Sans">Output</text></svg></div>
+        <div class="cap">Chains specialised models<br>in a pipeline.</div>
+      </div>
+      <div class="pat" id="split-p2" style="left:491px">
+        <div class="hd" style="background:#F4B400">Parallel</div>
+        <div class="dg" style="border-color:#F4B400"><svg viewBox="0 0 300 100">
+          <path d="M22 58 C60 58 70 22 100 22 M22 58 H100 M22 58 C60 58 70 94 100 94 M100 22 C140 22 150 58 190 58 M100 58 H190 M100 94 C140 94 150 58 190 58 H278" fill="none" stroke="#F4B400" stroke-width="3"/>
+          <circle cx="22" cy="58" r="10" fill="#F4B400"/><circle cx="100" cy="22" r="13" fill="#E37400"/><circle cx="100" cy="58" r="13" fill="#E37400"/><circle cx="100" cy="94" r="13" fill="#E37400"/><circle cx="190" cy="58" r="17" fill="#F4B400"/><circle cx="278" cy="58" r="10" fill="#F4B400"/>
+          <text x="236" y="40" text-anchor="middle" font-size="13" fill="#3c4043" font-family="Google Sans">Aggregator</text></svg></div>
+        <div class="cap">Several models at once,<br>outputs merged.</div>
+      </div>
+      <div class="pat" id="split-p3" style="left:926px">
+        <div class="hd" style="background:#D93025">Hierarchical</div>
+        <div class="dg" style="border-color:#D93025"><svg viewBox="0 0 300 100">
+          <path d="M22 58 H110 M110 58 C150 58 160 22 196 22 M110 58 H196 M110 58 C150 58 160 94 196 94 M196 22 C236 22 240 58 278 58 M196 58 H278" fill="none" stroke="#D93025" stroke-width="3"/>
+          <path d="M196 94 C236 94 240 58 278 58" fill="none" stroke="#D93025" stroke-width="2" stroke-dasharray="5 5"/>
+          <circle cx="22" cy="58" r="10" fill="#D93025"/><circle cx="110" cy="58" r="19" fill="#EA4335"/><circle cx="196" cy="22" r="12" fill="#A50E0E"/><circle cx="196" cy="58" r="12" fill="#A50E0E"/><circle cx="196" cy="94" r="12" fill="#A50E0E"/><circle cx="278" cy="58" r="10" fill="#D93025"/>
+          <text x="110" y="63" text-anchor="middle" font-size="11" fill="#fff" font-family="Google Sans">LLM</text><text x="110" y="25" text-anchor="middle" font-size="13" fill="#3c4043" font-family="Google Sans">Router</text></svg></div>
+        <div class="cap">A router sends each request<br>to the right specialist.</div>
+      </div>
+
+      <!-- row 2: the agent types, built after row 1 -->
+      <div class="kind" id="split-k1" style="left:56px">
+        <div class="nm">Sequential agent</div>
+        <svg viewBox="0 0 270 224">
+          <g fill="none" stroke-width="4"><rect x="12" y="92" width="62" height="40" rx="20" stroke="#4285F4"/><rect x="104" y="92" width="62" height="40" rx="20" stroke="#4285F4"/><rect x="196" y="92" width="62" height="40" rx="20" stroke="#4285F4"/></g>
+          <g fill="#4285F4"><circle cx="34" cy="112" r="4"/><circle cx="52" cy="112" r="4"/><circle cx="126" cy="112" r="4"/><circle cx="144" cy="112" r="4"/><circle cx="218" cy="112" r="4"/><circle cx="236" cy="112" r="4"/></g>
+          <path d="M76 112 H100 M168 112 H192" stroke="#9aa0a6" stroke-width="2"/></svg>
+      </div>
+      <div class="kind" id="split-k2" style="left:376px">
+        <div class="nm">Parallel agent</div>
+        <svg viewBox="0 0 270 224">
+          <g stroke="#9aa0a6" stroke-width="2"><path d="M60 52 H120 M60 112 H120 M60 172 H120"/></g>
+          <g fill="none" stroke="#F4B400" stroke-width="4"><rect x="132" y="32" width="62" height="40" rx="20"/><rect x="132" y="92" width="62" height="40" rx="20"/><rect x="132" y="152" width="62" height="40" rx="20"/></g>
+          <g fill="#F4B400"><circle cx="154" cy="52" r="4"/><circle cx="172" cy="52" r="4"/><circle cx="154" cy="112" r="4"/><circle cx="172" cy="112" r="4"/><circle cx="154" cy="172" r="4"/><circle cx="172" cy="172" r="4"/></g></svg>
+      </div>
+      <div class="kind" id="split-k3" style="left:696px">
+        <div class="nm">Loop agent</div>
+        <svg viewBox="0 0 270 224">
+          <g fill="none" stroke="#D93025" stroke-width="4"><rect x="58" y="52" width="62" height="40" rx="20"/><rect x="160" y="52" width="62" height="40" rx="20"/><rect x="58" y="142" width="62" height="40" rx="20"/><rect x="160" y="142" width="62" height="40" rx="20"/></g>
+          <g fill="#D93025"><circle cx="80" cy="72" r="4"/><circle cx="98" cy="72" r="4"/><circle cx="182" cy="72" r="4"/><circle cx="200" cy="72" r="4"/><circle cx="80" cy="162" r="4"/><circle cx="98" cy="162" r="4"/><circle cx="182" cy="162" r="4"/><circle cx="200" cy="162" r="4"/></g>
+          <path d="M12 72 H54 M122 72 H156 M191 94 V138 M156 162 H124 M89 138 V96" stroke="#9aa0a6" stroke-width="2" fill="none"/></svg>
+      </div>
+      <div class="kind" id="split-k4" style="left:1016px">
+        <div class="nm">LLM agent</div>
+        <svg viewBox="0 0 270 224">
+          <path d="M135 40 L45 130 M135 40 V130 M135 40 L225 130" stroke="#9aa0a6" stroke-width="2"/>
+          <g fill="none" stroke="#D93025" stroke-width="4"><rect x="14" y="132" width="62" height="40" rx="20"/><rect x="104" y="132" width="62" height="40" rx="20"/><rect x="194" y="132" width="62" height="40" rx="20"/></g>
+          <g fill="#D93025"><circle cx="36" cy="152" r="4"/><circle cx="54" cy="152" r="4"/><circle cx="126" cy="152" r="4"/><circle cx="144" cy="152" r="4"/><circle cx="216" cy="152" r="4"/><circle cx="234" cy="152" r="4"/></g></svg>
+      </div>
+    </div>
+    <div id="split-pipframe"></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // measured: content area empty for ~0.15 s after the cut, then each card fades in place over ~0.2 s, one per spoken item
+    const row1 = ["#split-p1", "#split-p2", "#split-p3"];
+    const row2 = ["#split-k1", "#split-k2", "#split-k3", "#split-k4"];
+    // synced to the voice: "Sequential" 1.56 s, "Parallel" 4.15 s, "Hierarchical" 7.35 s
+    [1.5, 4.1, 7.3].forEach((t, i) => tl.fromTo(row1[i], { opacity: 0 }, { opacity: 1, duration: 0.2, ease: "none" }, t));
+    row2.forEach((id, i) => tl.fromTo(id, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: "none" }, 8.7 + i * 0.45));
+    tl.to({}, { duration: 0.01 }, 11.1);
+    window.__timelines["split"] = tl;
+  </script>
+</template>
