@@ -215,6 +215,11 @@ def main():
     steps = ["sync", "build", "render"] if cmd == "all" else [cmd]
     for step in steps:
         if step == "sync":
+            # fframes::include_media_dir! refuses anything in media/ that is not media; say so before a build does.
+            stray = [x.name for x in (ROOT / "media").iterdir() if x.suffix.lower() not in
+                     (".ttf", ".otf", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".gif", ".mp3", ".wav", ".mp4")]
+            if stray:
+                sys.exit(f"media/ holds files the film cannot embed: {', '.join(stray)} (move them out)")
             stamp = media_stamp()
             remote = b.run(f"sh -c 'cat {REMOTE}/.media-stamp 2>/dev/null || true'").strip()
             heavy = "--full" in args or remote != stamp

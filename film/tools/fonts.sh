@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Refresh the film's fonts: static Google Sans 400/500/700 and Google Sans Code 400 from the Google Fonts CSS API.
 # Both families are SIL Open Font License 1.1 (google/fonts: ofl/googlesans, ofl/googlesanscode), so they ship in
-# film/media/ with their licences. fframes::include_media_dir! embeds that folder at compile time.
+# film/media/, their licences in film/licences/ (fframes::include_media_dir! embeds film/media/ at compile time
+# and refuses any file that is not media, so nothing else may live there).
 set -euo pipefail
 MEDIA="$(cd "$(dirname "$0")/../media" && pwd)"
 get() { # get <family+name> <weight> <file>
