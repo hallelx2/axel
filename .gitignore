@@ -7,7 +7,6 @@ node_modules/
 # Third-party media: download or regenerate (README, steps 3, 6, 9)
 film/runtime-media/plate.mp4
 film/lipsync/out/
-film/media/*.ttf
 hyperframes/assets/fonts/
 hyperframes/assets/video/
 hyperframes/renders/
