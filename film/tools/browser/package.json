@@ -1,0 +1,9 @@
+{
+  "name": "axel-browser-recorder",
+  "private": true,
+  "type": "module",
+  "description": "Records scripted browser demos for Axel screen scenes in real, sandboxed Chrome.",
+  "dependencies": {
+    "playwright": "1.65.1"
+  }
+}
