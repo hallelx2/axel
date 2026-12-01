@@ -1,0 +1,57 @@
+@font-face {
+  font-family: "Satoshi";
+  src: url("Satoshi-Variable.woff2") format("woff2");
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: block;
+}
+
+:root {
+  --cream: #faf9f7;
+  --ivory: #fbfaf7;
+  --paper: #f3f2ef;
+  --white: #ffffff;
+  --ink: #121722;
+  --ink-800: #1d1d1d;
+  --ink-700: #2d2d2d;
+  --slate: #777c86;
+  --steel: #a5a5a5;
+  --hair: #e8e6e1;
+  --cobalt: #0068f9;
+  --cobalt-deep: #024bb1;
+  --cobalt-tint: #eef5fd;
+  --violet: #6736eb;
+  --lavender: #f4f0ff;
+  --rust: #a02b21;
+  --rust-wash: #fdf1f0;
+  --forest: #046645;
+  --code-bg: #1b1d22;
+  --code-bar: #22252c;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+  font-family: "Satoshi", system-ui, sans-serif;
+}
+
+.kicker {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 2.4px;
+  text-transform: uppercase;
+  color: var(--slate);
+}
+
+.mark {
+  width: 28px; height: 28px;
+  border-radius: 8px;
+  background: var(--cobalt);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.mark svg { width: 16px; height: 16px; }

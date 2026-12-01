@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Keynote film, thumbnail 5x2</title>
+<link rel="stylesheet" href="tokens.css" />
+<style>
+  html, body { margin:0; width: 2000px; height: 800px; overflow: hidden; background: #121722; font-family: Satoshi, sans-serif; }
+  body { color: #faf9f7; position: relative; }
+  .grid { position: absolute; inset: 0;
+    background-image: linear-gradient(to right, rgba(255,255,255,0.035) 1px, transparent 1px),
+                      linear-gradient(to bottom, rgba(255,255,255,0.035) 1px, transparent 1px);
+    background-size: 40px 40px; }
+  .glow { position: absolute; right: -120px; top: -260px; width: 1000px; height: 1000px;
+    background: radial-gradient(circle, rgba(0,104,249,0.30) 0%, transparent 62%); }
+  .wrap { position: relative; z-index: 2; height: 800px; box-sizing: border-box; padding: 72px 88px 64px;
+    display: grid; grid-template-columns: 0.92fr 1.08fr; gap: 64px; align-items: center; }
+  .eyebrow { font-size: 13px; font-weight: 700; letter-spacing: 2.8px; text-transform: uppercase; color: #8b909a; }
+  h1 { margin: 22px 0 0; font-size: 74px; line-height: 0.98; letter-spacing: -2.4px; font-weight: 700; }
+  h1 .accent { color: #0068f9; }
+  .bar { width: 56px; height: 4px; background: #0068f9; border-radius: 2px; margin: 28px 0 22px; }
+  .sub { margin: 0; font-size: 20px; line-height: 1.45; color: #b7bcc6; font-weight: 500; max-width: 640px; }
+  .chips { display: flex; gap: 12px; margin-top: 30px; }
+  .chip { font-size: 15px; font-weight: 600; color: #c9cdd5; background: #1a1f2b; border: 1px solid #2a3140;
+    border-radius: 999px; padding: 9px 16px; }
+  .by { position: absolute; left: 88px; bottom: 56px; font-size: 15px; color: #8b909a; font-weight: 500; z-index: 2; }
+
+  .shot { position: relative; }
+  .win { background: #1a1f2b; border: 1px solid #2a3140; border-radius: 18px; overflow: hidden;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.45), 0 0 0 1px rgba(0,104,249,0.18); }
+  .bar2 { height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 16px; background: #20263300; border-bottom: 1px solid #2a3140; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; background: #3a4252; }
+  .bar2 .name { margin-left: 14px; font-size: 14px; color: #8b909a; font-weight: 500; }
+  .win img { display: block; width: 100%; }
+  .price { position: absolute; right: -28px; bottom: -34px; background: #0d2a5c; border: 1px solid #0068f9;
+    border-radius: 16px; padding: 16px 22px; box-shadow: 0 16px 40px rgba(0,0,0,0.5); }
+  .price b { display: block; font-size: 34px; font-weight: 700; letter-spacing: -0.8px; color: #faf9f7; }
+  .price span { font-size: 14px; color: #9ec4ff; font-weight: 500; }
+</style>
+</head>
+<body>
+  <div class="grid"></div>
+  <div class="glow"></div>
+  <div class="wrap">
+    <div>
+      <div class="eyebrow">Build diary  ·  Rust video</div>
+      <h1>A keynote talk,<br>drawn in <span class="accent">Rust.</span></h1>
+      <div class="bar"></div>
+      <p class="sub">I studied a keynote-style explainer frame by frame, then rebuilt it with code, a stock presenter and an AI voice that sets the clock.</p>
+      <div class="chips">
+        <div class="chip">FFrames + Skia</div>
+        <div class="chip">60 fps</div>
+        <div class="chip">voice-timed builds</div>
+      </div>
+    </div>
+    <div class="shot">
+      <div class="win">
+        <div class="bar2"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="name">film.mp4  ·  0:11</span></div>
+        <img src="frame-split.jpg" alt="" />
+      </div>
+      <div class="price"><b>$0.55 to $0.85</b><span>per 46-second film, measured</span></div>
+    </div>
+  </div>
+  <div class="by">hallelx2</div>
+</body>
+</html>
