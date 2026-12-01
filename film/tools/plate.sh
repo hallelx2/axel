@@ -8,7 +8,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # Scene boundaries come from tools/segments.txt, which tools/voice.py writes from the voice (with src/cues.rs).
 # The key line says how the take becomes a plate: "green <colour>" keys a green-screen take onto the cyc backdrop;
 # "none" uses your own footage as shot (scaled to fill 1920x1080), for a take recorded in a real room.
-read -r KEY KEY_COLOUR < <(sed -n 's/^# key: //p' "$ROOT/tools/segments.txt"; echo "green 0x66DD09") || true
+read -r KEY KEY_COLOUR < <(sed -n 's/^# key: //p' "$ROOT/tools/segments.txt"; echo "green 0x66DD09")
 KEY_COLOUR="${KEY_COLOUR:-0x66DD09}"
 if [ "$KEY" = "none" ]; then
   GRAPH="[0:v]fps=60,scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,setsar=1,format=yuv420p[v]"

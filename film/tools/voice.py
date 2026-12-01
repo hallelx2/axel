@@ -25,7 +25,9 @@ import base64, json, math, os, pathlib, re, subprocess, sys, tempfile, time, tom
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
-SCRIPT = tomllib.loads((ROOT / "script.toml").read_text())
+# AXEL_SCRIPT picks another script (a draft from `axel init`, say); relative paths are from film/.
+SCRIPT_PATH = ROOT / os.environ.get("AXEL_SCRIPT", "script.toml")
+SCRIPT = tomllib.loads(SCRIPT_PATH.read_text())
 VOICE_CFG, FOOT_CFG = SCRIPT["voice"], SCRIPT["footage"]
 MODE = os.environ.get("AXEL_VOICE_MODE", VOICE_CFG.get("mode", "eleven"))
 VOICE_ID = os.environ.get("ELEVEN_VOICE", VOICE_CFG.get("eleven_voice", "yH7WW3zeKrRMuKt6sg5a"))
@@ -35,6 +37,21 @@ LINES = [s["line"] for s in SCRIPT["scene"]]
 HOLD_AFTER = {s["name"]: (s["hold"]["cue"], s["hold"]["seconds"]) for s in SCRIPT["scene"] if "hold" in s}
 _index = {s["name"]: i + 1 for i, s in enumerate(SCRIPT["scene"])}
 CUES = [(c["name"], _index[c["scene"]], c["word"], c.get("nth", 1)) for c in SCRIPT.get("cue", [])]
+
+# Scene kinds: the layout a scene uses (src/lib.rs dispatches on these). full, card and screen take any script;
+# split, section, code and focus are this film's own slides, which build on the named cues below.
+KINDS = [s.get("kind", "full") for s in SCRIPT["scene"]]
+KNOWN_KINDS = {"full", "card", "split", "section", "code", "focus", "screen"}
+# Each bespoke kind's cues, with the values measured in the reference film. A script that does not use a kind still
+# compiles its slide, so its cues get these values: a set the slide's own tests already pass on.
+KIND_DEFAULTS = {
+    "split": {"LEAD_SPLIT": 0.25, "SPLIT_SEQUENTIAL": 1.156, "SPLIT_PARALLEL": 3.333, "SPLIT_HIERARCHICAL": 5.984,
+              "SPLIT_SPECIALIST": 8.225},
+    "code": {"LEAD_CODE": 0.10, "CODE_CODE": 0.720, "CODE_NAME": 1.360, "CODE_MODEL": 2.160, "CODE_GOOGLE": 3.086,
+             "CODE_INSTRUCTION": 5.247, "CODE_RUN": 6.020, "CODE_ANSWER": 7.349, "CODE_STATE": 8.400},
+    "focus": {"LEAD_FOCUS": 0.20, "FOCUS_VERDE": 2.640, "FOCUS_LOTUS": 4.640, "FOCUS_BOTH": 6.320},
+}
+KIND_CUES = {k: [n for n in v if not n.startswith("LEAD_")] for k, v in KIND_DEFAULTS.items()}
 FOOTAGE = ROOT / "tools/footage.json"
 
 
@@ -143,6 +160,40 @@ def up_to_tenth(x):
     return math.ceil(round(x * 10, 6)) / 10
 
 
+def check_script():
+    """Fail early, with the fix, on a script the film cannot draw."""
+    names = [s["name"] for s in SCRIPT["scene"]]
+    if len(set(names)) != len(names):
+        sys.exit("script.toml: scene names must be unique")
+    cue_scene = {c["name"]: c["scene"] for c in SCRIPT.get("cue", [])}
+    for sc, kind in zip(SCRIPT["scene"], KINDS):
+        if kind not in KNOWN_KINDS:
+            sys.exit(f"scene {sc['name']}: kind {kind!r} is not one of {', '.join(sorted(KNOWN_KINDS))}")
+        for need in KIND_CUES.get(kind, []):
+            if cue_scene.get(need) != sc["name"]:
+                sys.exit(f"scene {sc['name']} (kind {kind}) builds on cue {need}: add a [[cue]] with that name on a word "
+                         f"of its line")
+        if kind == "card":
+            if not sc.get("heading"):
+                sys.exit(f"scene {sc['name']} (kind card): set heading = \"...\" and points = [\"...\", ...]")
+            if len(sc.get("points", [])) > 5:
+                sys.exit(f"scene {sc['name']}: a card holds at most 5 points")
+            for c in sc.get("reveal", []):
+                if cue_scene.get(c) != sc["name"]:
+                    sys.exit(f"scene {sc['name']}: reveal cue {c} must be a [[cue]] on this scene's line")
+        if kind == "screen":
+            if "screen" in sc and any(c.isspace() for c in sc["screen"]):
+                sys.exit(f"scene {sc['name']}: the screen path must not contain spaces")
+            if "screen" not in sc:
+                sys.exit(f"scene {sc['name']} (kind screen): set screen = \"path/to/recording.mp4\"")
+            for z in sc.get("zoom", []):
+                if cue_scene.get(z["cue"]) != sc["name"]:
+                    sys.exit(f"scene {sc['name']}: zoom cue {z['cue']} must be a [[cue]] on this scene's line")
+    for kind in KIND_CUES:
+        if KINDS.count(kind) > 1:
+            sys.exit(f"kind {kind} is used twice: its slide builds on one set of cues; use it once")
+
+
 def write_cues():
     words = json.loads((ROOT / "tools/words.json").read_text())
     cues = {name: cue_time(words, line, word, nth) for name, line, word, nth in CUES}
@@ -198,20 +249,71 @@ def write_cues():
     out += ["];", "", "/// Each line's length as spoken (end of its last word), for the tests.",
             f"pub const VOICE_SPOKEN: [f32; {len(voice)}] = ["
             + ", ".join(f"{w[-1][1] + w[-1][2]:.3f}" for w in (words[f"vo{i + 1:02d}"] for i in range(len(voice)))) + "];"]
+    out += ["", "/// Each scene's kind: the layout src/lib.rs draws it with.",
+            f"pub const KINDS: [&str; {len(rows)}] = [" + ", ".join(f'"{k}"' for k in KINDS) + "];"]
+    titles = [sc.get("title", "") for sc in SCRIPT["scene"]]
+    out += ["/// The window title over a screen scene's recording (empty for other kinds).",
+            f"pub const SCREEN_TITLES: [&str; {len(rows)}] = [" + ", ".join(json.dumps(x) for x in titles) + "];"]
+    zooms = []
+    for i, sc in enumerate(SCRIPT["scene"]):
+        for z in sc.get("zoom", []):
+            # A move starts a beat before its word, so the frame has arrived when the word lands.
+            at = max(leads[sc["name"]] + cues[z["cue"]] - z.get("early", 0.35), 0.0)
+            zooms.append((i, at, z.get("x", 0.5), z.get("y", 0.5), z.get("zoom", 1.0)))
+    zooms.sort()
+    out += ["/// Screen-scene camera keys: (scene index, second in scene, x, y as fractions of the recording, zoom).",
+            f"pub const SCREEN_ZOOMS: [(usize, f32, f32, f32, f32); {len(zooms)}] = ["]
+    out += [f"    ({i}, {at:.3f}, {x:.4f}, {y:.4f}, {z:.3f})," for i, at, x, y, z in zooms]
+    out += ["];"]
+    cards = []
+    for i, (sc, kind) in enumerate(zip(SCRIPT["scene"], KINDS)):
+        if kind != "card":
+            continue
+        reveal = sc.get("reveal", [])
+        pts = []
+        for k, text in enumerate(sc.get("points", [])):
+            # A point lands just before its cue word; without one, the points follow the heading in a short stagger.
+            at = leads[sc["name"]] + cues[reveal[k]] - 0.15 if k < len(reveal) else 0.35 + 0.22 * k
+            pts.append(f"({json.dumps(text)}, {max(at, 0.0):.3f})")
+        cards.append(f"    ({i}, {json.dumps(sc['heading'])}, &[{', '.join(pts)}]),")
+    out += ["/// Card scenes: (scene index, heading, [(point, second in scene it appears)]).",
+            f"pub const CARDS: [(usize, &str, &[(&str, f32)]); {len(cards)}] = ["] + cards + ["];"]
     out += ["", "/// Seconds of picture before each scene's voice line starts."]
     out += [f"pub const LEAD_{n.upper()}: f32 = {leads[n]:.2f};" for n, *_ in rows]
+    defined = {f"LEAD_{n.upper()}" for n, *_ in rows}
+    for kind in KIND_CUES:
+        # The kind's own slide reads LEAD_<KIND>: the lead of the scene of that kind, wherever it is named.
+        if f"LEAD_{kind.upper()}" not in defined:
+            if kind in KINDS:
+                lead = next(leads[n] for (n, *_), k in zip(rows, KINDS) if k == kind)
+                out.append(f"pub const LEAD_{kind.upper()}: f32 = {lead:.2f};")
+            else:
+                lead = KIND_DEFAULTS[kind][f"LEAD_{kind.upper()}"]
+                out.append(f"pub const LEAD_{kind.upper()}: f32 = {lead:.2f};  // unused: no scene of this kind")
     out += ["", "/// Word starts, in seconds from the start of their own voice line."]
     out += [f"pub const {k}: f32 = {v:.3f};" for k, v in cues.items()]
+    unused = [(kind, n) for kind, ns in KIND_CUES.items() if kind not in KINDS for n in ns if n not in cues]
+    if unused:
+        out += ["", "/// Cues of slide kinds this script does not use: never drawn, defined (with the reference film's",
+                "/// values) so every slide compiles and passes its own tests."]
+        out += [f"pub const {n}: f32 = {KIND_DEFAULTS[kind][n]:.3f};" for kind, n in unused]
     (ROOT / "src/cues.rs").write_text("\n".join(out) + "\n")
     key = FOOT_CFG.get("key", "green")
     (ROOT / "tools/segments.txt").write_text(
         f"# film start, film end, source in-point (s), scene. Generated by tools/voice.py.\n"
         f"# take: {FOOT_CFG['path']}\n# key: {key} {FOOT_CFG.get('key_colour', '0x66DD09')}\n"
         + "".join(f"{a:.1f} {b:.1f} {s:.3f} {n}\n" for a, b, s, n in segs))
+    # Screen scenes: which recording plays over which stretch of the film (tools/screen_plate.sh reads this).
+    lines = ["# film start, film end, recording in-point (s), recording (or -), scene. Generated by tools/voice.py."]
+    for (n, a, b), sc, kind in zip(rows, SCRIPT["scene"], KINDS):
+        rec = sc.get("screen", "-") if kind == "screen" else "-"
+        lines.append(f"{a:.1f} {b:.1f} {sc.get('screen_in', 0.0):.3f} {rec} {n}")
+    (ROOT / "tools/screens.txt").write_text("\n".join(lines) + "\n")
     print("scenes: " + ", ".join(f"{n} {b - a:.1f}" for n, a, b in rows) + f" | total {total:.1f} s", file=sys.stderr)
 
 
 if __name__ == "__main__":
+    check_script()
     if "--cues-only" not in sys.argv:
         voice_footage() if MODE == "footage" else voice_eleven()
     write_cues()

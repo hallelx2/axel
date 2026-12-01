@@ -3,14 +3,16 @@
     python3 tools/daytona.py up                 # make a sandbox, install Rust, clang, ffmpeg; remembers its id
     python3 tools/daytona.py sync               # upload the crate (src, media, voice lines, Cargo.*); never the plate
     python3 tools/daytona.py plate              # cut the speaker plate on the box from the take (uploaded once)
+    python3 tools/daytona.py plate --from f.mp4 # or upload a plate already cut (tools/plate.sh) as it is
     python3 tools/daytona.py build              # cargo build --release (first build fetches prebuilt Skia + FFmpeg)
+    python3 tools/daytona.py test               # cargo test --release: the clock, plates, cameras and screen keys
     python3 tools/daytona.py frames 2,9,25      # stills at those seconds -> output/frames/
     python3 tools/daytona.py render             # full render -> FFV1 master -> output/film.mp4
     python3 tools/daytona.py down               # delete the sandbox
 
 The sandbox id lives in .sandbox; `all` runs sync, build and render in one go. Long steps run detached and are
 polled, so a dropped proxy request never hangs a render (the lesson from MBPrep's stems_daytona.py, 14 Nov).
-Key: DAYTONA_API_KEY in the environment or ~/dev/MBPrep/mbprep/.env; it is never printed.
+Key: DAYTONA_API_KEY, found by tools/keys.py (environment or a gitignored .env); it is never printed.
 """
 import io
 import json
@@ -31,13 +33,9 @@ REMOTE = "/home/daytona/film"
 
 
 def key():
-    if os.environ.get("DAYTONA_API_KEY"):
-        return os.environ["DAYTONA_API_KEY"]
-    env = pathlib.Path.home() / "dev/MBPrep/mbprep/.env"
-    for line in env.read_text().splitlines():
-        if line.startswith("DAYTONA_API_KEY="):
-            return line.split("=", 1)[1].strip().strip('"')
-    sys.exit("no DAYTONA_API_KEY")
+    sys.path.insert(0, str(ROOT / "tools"))
+    from keys import need
+    return need("DAYTONA_API_KEY")
 
 
 KEY = key()
@@ -166,10 +164,11 @@ rustc --version; ffmpeg -version | head -1; nproc; free -g | head -2
 """
 
 
-CODE = ("Cargo.toml", "Cargo.lock", "src", "media", "tools/encode.sh", "tools/plate.sh", "tools/segments.txt", "tools/words.json")
+CODE = ("Cargo.toml", "Cargo.lock", "src", "media", "tools/encode.sh", "tools/plate.sh", "tools/segments.txt", "tools/words.json",
+        "tools/screens.txt", "tools/screen_plate.sh", "script.toml")
 HEAVY = ("runtime-media", "lipsync/out")  # the voice lines: only re-sent when they change. The plate is cut on the box (plate step).
 # The take the plate is cut from: PLATE_SOURCE, else script.toml's [footage] path.
-SOURCE = pathlib.Path(os.environ.get("PLATE_SOURCE") or ROOT / __import__("tomllib").loads((ROOT / "script.toml").read_text())["footage"]["path"])
+SOURCE = pathlib.Path(os.environ.get("PLATE_SOURCE") or ROOT / __import__("tomllib").loads((ROOT / os.environ.get("AXEL_SCRIPT", "script.toml")).read_text())["footage"]["path"])
 
 
 def media_stamp():
@@ -227,6 +226,14 @@ def main():
             b.run("sh -c '" + f"mkdir -p {REMOTE} && cd {REMOTE} && rm -rf {wipe} && tar xzf /tmp/film.tgz"
                   + (f" && echo {stamp} > .media-stamp" if heavy else "") + "'")
             print(f"synced {len(data) / 1e6:.1f} MB ({'code + media' if heavy else 'code only; media unchanged'})", file=sys.stderr)
+        elif step == "plate" and "--from" in args:
+            src = pathlib.Path(args[args.index("--from") + 1])
+            b.run(f"mkdir -p {REMOTE}/runtime-media")
+            b.upload(src.read_bytes(), f"{REMOTE}/runtime-media/plate.mp4")
+            print(f"uploaded the plate {src.name} ({src.stat().st_size / 1e6:.1f} MB)", file=sys.stderr)
+        elif step == "test":
+            print(b.run_long(CARGO + "rc=0; cargo test --release > /tmp/test.log 2>&1 || rc=$?; grep -E -A12 '^test |test result|panicked|^error' /tmp/test.log | head -150 || true; exit $rc",
+                             3600, label="test")[-4000:])
         elif step == "plate":
             # The green-screen take goes up once; the plate is cut from it here, so it never crosses the network.
             have = b.run(f"sh -c 'stat -c %s /home/daytona/take.mp4 2>/dev/null || echo 0'").strip()
@@ -237,7 +244,7 @@ def main():
                              " && ffprobe -v error -count_frames -select_streams v -show_entries stream=nb_read_frames,r_frame_rate"
                              " -of csv=p=0 runtime-media/plate.mp4", 3600, label="plate")[-600:])
         elif step == "build":
-            b.run_long(CARGO + "cargo build --release > /tmp/build.log 2>&1; rc=$?; grep -E '^\\s*(error|warning: unused|-->|Compiling google|Finished)|error\\[' /tmp/build.log || true; exit $rc",
+            b.run_long(CARGO + "rc=0; cargo build --release > /tmp/build.log 2>&1 || rc=$?; grep -E '^\\s*(error|warning: unused|-->|Compiling axel|Finished)|error\\[' /tmp/build.log || true; exit $rc",
                        3600, label="build")
         elif step == "frames":
             specs = ",".join(s if s[-1].isalpha() else s + "s" for s in args[0].split(","))

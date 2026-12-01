@@ -1,4 +1,5 @@
-//! The slide scenes: the split card with its pattern cards, the section card, and the flowchart.
+//! The slide scenes: a general card any script can fill (heading and points from script.toml), and this film's own
+//! slides: the split card with its pattern cards, the section card, and the flowchart.
 //! Builds are timed to the voice: word times from tools/words.json plus the line's offset in the scene.
 use crate::cues::*;
 use crate::kit::*;
@@ -12,6 +13,47 @@ fn stage(card_body: Svgr<'static>) -> Svgr<'static> {
         {card_body}
         <rect x="1421.5" y="163.5" width="447" height="753" rx="34.5" fill="#70A9EC" stroke={FRAME} stroke-width="3"/>
     </g>)
+}
+
+// ---------- card: any script's heading and points ----------
+
+/// A size that fits `chars` characters of a font across `room` pixels, between `min` and `max`.
+fn fit(chars: usize, room: f32, max: f32, min: f32) -> f32 {
+    // Google Sans averages about 0.5 em per character in sentence case.
+    (room / (chars.max(1) as f32 * 0.5)).clamp(min, max)
+}
+
+/// A card scene: the heading lands with the cut, a short colour rule draws under it, and each point rises in on
+/// its cue word (or in a stagger after the heading), a coloured dot leading it.
+pub fn card(scene: usize, t: f32) -> Svgr<'static> {
+    let Some(&(_, heading, points)) = CARDS.iter().find(|c| c.0 == scene) else {
+        return stage(Svgr::empty());
+    };
+    let room = 1140.;
+    let hs = fit(heading.chars().count(), room, 72., 40.);
+    let rule = out3(ramp(t, 0.05, 0.55));
+    let dots = [BLUE, RED, YELLOW, GREEN, BLUE];
+    let n = points.len().max(1) as f32;
+    // Points share the card's lower part evenly; fewer points sit larger and further apart.
+    let gap = (520. / n).clamp(84., 120.);
+    let items = points
+        .iter()
+        .enumerate()
+        .map(|(k, &(p, at))| {
+            let a = out3(ramp(t, at, at + 0.4));
+            let y = 450. + k as f32 * gap + (1. - a) * 18.;
+            let size = fit(p.chars().count(), room - 60., 44., 26.);
+            fframes::svgr!(<g opacity={a}>
+                <circle cx="132" cy={y - size * 0.34} r="9" fill={dots[k % dots.len()]}/>
+                {text(164., y, Type::new(SANS, 400, size, INK2), "start", 1., p)}
+            </g>)
+        })
+        .collect::<Vec<_>>();
+    stage(fframes::svgr!(<g>
+        {text(117., 330., Type::new(SANS, 500, hs, INK).track(-0.5), "start", 1., heading)}
+        <rect x="117" y="368" width={360. * rule} height="6" rx="3" fill={BLUE}/>
+        {items}
+    </g>))
 }
 
 // ---------- split: "Three ways to wire agents" ----------

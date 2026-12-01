@@ -10,6 +10,7 @@
 pub mod code;
 pub mod cues;
 pub mod kit;
+pub mod screen;
 pub mod slides;
 
 use fframes::{
@@ -24,7 +25,7 @@ pub type Plate = Arc<fframes::media::PreloadedImageData>;
 
 fframes::include_media_dir!(pub struct FilmMedia, "media");
 
-pub use cues::{SCENES, TOTAL, VOICE};
+pub use cues::{KINDS, SCENES, TOTAL, VOICE};
 
 /// Where the presenter is.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -35,11 +36,12 @@ pub enum Place {
     Off,
 }
 
-pub fn place_of(scene: &str) -> Place {
-    match scene {
-        "Open" | "Bridge" | "Bridge2" | "Close" => Place::Full,
-        "Split" | "Section" => Place::Tall,
-        "Focus" => Place::Corner,
+/// Where the presenter sits in a scene of this kind (script.toml's `kind`).
+pub fn place_of(kind: &str) -> Place {
+    match kind {
+        "full" => Place::Full,
+        "card" | "split" | "section" => Place::Tall,
+        "focus" | "screen" => Place::Corner,
         _ => Place::Off,
     }
 }
@@ -129,16 +131,20 @@ impl Film {
         }
     }
 
-    pub fn draw(&self, g: usize, plate: Option<Plate>) -> Svgr<'static> {
+    /// Film frame `g`. `plate` is this frame of the speaker plate, `rec` of the screen plate (screen scenes only).
+    pub fn draw(&self, g: usize, plate: Option<Plate>, rec: Option<Plate>) -> Svgr<'static> {
         let i = Self::scene_at(g);
-        let (name, a, _) = SCENES[i];
+        let (_, a, _) = SCENES[i];
         let t = (g - frames(a)) as f32 / FPS;
-        let place = place_of(name);
-        let slide = match name {
-            "Split" => slides::split(t),
-            "Section" => slides::section(t),
-            "Code" => code::code(t),
-            "Focus" => slides::focus(t),
+        let kind = KINDS[i];
+        let place = place_of(kind);
+        let slide = match kind {
+            "card" => slides::card(i, t),
+            "split" => slides::split(t),
+            "section" => slides::section(t),
+            "code" => code::code(t),
+            "focus" => slides::focus(t),
+            "screen" => screen::screen(i, t, rec),
             _ => Svgr::empty(),
         };
         let speaker = Self::speaker(place, plate);
@@ -198,7 +204,16 @@ impl Video for Film {
 
     fn render_frame<'a>(&'a self, frame: Frame, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
         let g = frame.global_index;
-        let place = place_of(SCENES[Self::scene_at(g)].0);
+        let kind = KINDS[Self::scene_at(g)];
+        let place = place_of(kind);
+        // The screen plate is only decoded inside screen scenes; a film with none never opens it.
+        let rec = if kind == "screen" {
+            frame
+                .get_synced_video_frame(ctx, "screen.mp4", &SyncVideoFrameInput::default())
+                .map(|f| f.into_image().href())
+        } else {
+            None
+        };
         let plate = if place == Place::Off {
             None
         } else {
@@ -207,7 +222,7 @@ impl Video for Film {
                 .map(|f| f.into_image().href())
         };
         fframes::svgr!(<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
-            {self.draw(g, plate)}
+            {self.draw(g, plate, rec)}
         </svg>)
     }
 }
@@ -242,8 +257,42 @@ mod tests {
         assert_eq!(segs.len(), SCENES.len());
         for ((_, a, b), (sa, sb, src)) in SCENES.iter().zip(&segs) {
             assert!((a - sa).abs() < 1e-4 && (b - sb).abs() < 1e-4, "segment {sa}..{sb} != scene {a}..{b}");
-            assert!(src >= 0.0, "segment {sa}..{sb} starts before the take");
+            assert!(*src >= 0.0, "segment {sa}..{sb} starts before the take");
             assert!(src + (b - a) <= cues::TAKE, "segment {sa}..{sb} runs past the end of the take");
+        }
+    }
+
+    #[test]
+    fn every_scene_has_a_known_kind_and_screen_scenes_have_a_recording() {
+        assert_eq!(KINDS.len(), SCENES.len());
+        let recs: Vec<(f32, f32, String)> = include_str!("../tools/screens.txt")
+            .lines()
+            .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
+            .map(|l| {
+                let v: Vec<&str> = l.split_whitespace().collect();
+                (v[0].parse().unwrap(), v[1].parse().unwrap(), v[3].to_string())
+            })
+            .collect();
+        assert_eq!(recs.len(), SCENES.len(), "tools/screens.txt is stale: run tools/voice.py --cues-only");
+        for (i, ((_, a, b), kind)) in SCENES.iter().zip(KINDS).enumerate() {
+            assert!(["full", "card", "split", "section", "code", "focus", "screen"].contains(&kind), "scene {i}: kind {kind}");
+            let (ra, rb, rec) = &recs[i];
+            assert!((a - ra).abs() < 1e-4 && (b - rb).abs() < 1e-4, "screens.txt row {i} != scene {a}..{b}");
+            assert_eq!(kind == "screen", rec != "-", "scene {i} ({kind}) and its recording {rec} disagree");
+        }
+    }
+
+    #[test]
+    fn every_card_scene_has_its_card_and_its_points_land_inside_it() {
+        for (i, ((_, a, b), kind)) in SCENES.iter().zip(KINDS).enumerate() {
+            let card = cues::CARDS.iter().find(|c| c.0 == i);
+            assert_eq!(kind == "card", card.is_some(), "scene {i} ({kind}) and CARDS disagree");
+            if let Some(&(_, heading, points)) = card {
+                assert!(!heading.is_empty() && points.len() <= 5, "scene {i}: heading {heading:?}, {} points", points.len());
+                for &(p, at) in points {
+                    assert!(at >= 0. && at + 0.4 <= b - a, "scene {i}: point {p:?} lands at {at} s, past its {} s scene", b - a);
+                }
+            }
         }
     }
 

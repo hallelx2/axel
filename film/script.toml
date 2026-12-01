@@ -18,9 +18,23 @@ length = 15.9
 # One scene per line of speech, in order. lead / tail: seconds of picture before and after the line. shortest: the
 # scene never runs shorter. take_in: where the plate starts in a stock take (eleven mode only; footage mode starts
 # it at the moment the line was said). hold: keep the scene until a cue word plus this many seconds.
+#
+# kind: the layout. Any script can use:
+#   full     the presenter, full frame
+#   card     a slide beside the presenter (tall PiP): heading = "...", points = ["...", ...] (up to 5), and
+#            optionally reveal = ["CUE", ...] so each point lands on a spoken word
+#   screen   a recording in a window, the presenter in the corner (below)
+# and this film's own slides, which build on its named cues: split, section, code, focus (src/slides.rs and
+# src/code.rs show how to write new ones). A screen scene also takes:
+#   screen = "takes/screen/demo.mp4"   the recording (tools/record.sh makes one)
+#   screen_in = 0.0                     where in the recording the scene starts
+#   title = "app.example.com"           the text in the window's address bar
+#   zoom = [{ cue = "DEMO_CLICK", x = 0.72, y = 0.18, zoom = 2.0 }, { cue = "DEMO_DONE", zoom = 1.0 }]
+#     camera moves that land on spoken words: x, y are fractions of the recording, zoom 1 is the whole window.
 
 [[scene]]
 name = "Open"
+kind = "full"
 line = "Hi, I'm Halleluyah. Let's wire some agents together."
 lead = 0.3
 tail = 0.55
@@ -29,6 +43,7 @@ take_in = 0.0
 
 [[scene]]
 name = "Split"
+kind = "split"
 line = "Three patterns. Sequential chains models in a pipeline. Parallel runs several at once, and merges them. Hierarchical lets a router pick the specialist."
 lead = 0.25
 tail = 0.5
@@ -37,6 +52,7 @@ take_in = 4.0
 
 [[scene]]
 name = "Bridge"
+kind = "full"
 line = "Let's start with the simplest one."
 lead = 0.2
 tail = 0.3
@@ -45,6 +61,7 @@ take_in = 12.0
 
 [[scene]]
 name = "Section"
+kind = "section"
 line = "A single agent. One model, one tool, one clear job."
 lead = 0.2
 tail = 0.4
@@ -53,6 +70,7 @@ take_in = 0.5
 
 [[scene]]
 name = "Code"
+kind = "code"
 line = "Here it is in code: a name, a model, Google Search as the tool, and one instruction. Run it, and the answer lands in state."
 lead = 0.1
 tail = 0.5
@@ -62,6 +80,7 @@ hold = { cue = "CODE_STATE", seconds = 1.1 }
 
 [[scene]]
 name = "Bridge2"
+kind = "full"
 line = "But here's the catch with agents."
 lead = 0.15
 tail = 0.3
@@ -70,6 +89,7 @@ take_in = 7.3
 
 [[scene]]
 name = "Focus"
+kind = "focus"
 line = "Ask twice, and you can get two different plans. Verde Kitchen at seven, or Lotus Table at six thirty. Both pass, because each one meets what the group needs."
 lead = 0.2
 tail = 0.45
@@ -79,6 +99,7 @@ hold = { cue = "FOCUS_BOTH", seconds = 2.3 }
 
 [[scene]]
 name = "Close"
+kind = "full"
 line = "So test the outcome, not the exact words."
 lead = 0.2
 tail = 0.6

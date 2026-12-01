@@ -31,6 +31,17 @@ pub const VOICE: [(&str, f32); 8] = [
 /// Each line's length as spoken (end of its last word), for the tests.
 pub const VOICE_SPOKEN: [f32; 8] = [3.280, 9.040, 1.440, 4.160, 8.880, 1.760, 9.600, 2.560];
 
+/// Each scene's kind: the layout src/lib.rs draws it with.
+pub const KINDS: [&str; 8] = ["full", "split", "full", "section", "code", "full", "focus", "full"];
+/// The window title over a screen scene's recording (empty for other kinds).
+pub const SCREEN_TITLES: [&str; 8] = ["", "", "", "", "", "", "", ""];
+/// Screen-scene camera keys: (scene index, second in scene, x, y as fractions of the recording, zoom).
+pub const SCREEN_ZOOMS: [(usize, f32, f32, f32, f32); 0] = [
+];
+/// Card scenes: (scene index, heading, [(point, second in scene it appears)]).
+pub const CARDS: [(usize, &str, &[(&str, f32)]); 0] = [
+];
+
 /// Seconds of picture before each scene's voice line starts.
 pub const LEAD_OPEN: f32 = 0.30;
 pub const LEAD_SPLIT: f32 = 0.25;
