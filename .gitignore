@@ -21,3 +21,5 @@ film/.sandbox
 .env
 .env.*
 film/take/
+film/tools/transcripts/
+film/tools/footage.json

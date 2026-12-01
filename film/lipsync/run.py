@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "lipsync"))
 import voice  # noqa: E402  (scene names and leads)
 
-TAKE = pathlib.Path(os.environ.get("PLATE_SOURCE", str(ROOT / "take/28287-1080.mp4")))
+TAKE = pathlib.Path(os.environ.get("PLATE_SOURCE") or ROOT / __import__("tomllib").loads((ROOT / "script.toml").read_text())["footage"]["path"])
 OUT = ROOT / "lipsync/out"
 OFF_SCREEN = {"Code"}  # the presenter is not shown
 

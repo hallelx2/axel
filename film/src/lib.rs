@@ -242,7 +242,8 @@ mod tests {
         assert_eq!(segs.len(), SCENES.len());
         for ((_, a, b), (sa, sb, src)) in SCENES.iter().zip(&segs) {
             assert!((a - sa).abs() < 1e-4 && (b - sb).abs() < 1e-4, "segment {sa}..{sb} != scene {a}..{b}");
-            assert!(src + (b - a) <= 15.95, "segment {sa}..{sb} runs past the end of the take");
+            assert!(src >= 0.0, "segment {sa}..{sb} starts before the take");
+            assert!(src + (b - a) <= cues::TAKE, "segment {sa}..{sb} runs past the end of the take");
         }
     }
 

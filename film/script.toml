@@ -1,0 +1,177 @@
+# The film's script and clock inputs. tools/voice.py reads this and writes src/cues.rs and tools/segments.txt.
+
+[voice]
+# "eleven" voices each line with ElevenLabs. "footage" uses the presenter's own take: run tools/transcribe.py
+# on it first, and make each line what was said.
+mode = "eleven"
+eleven_voice = "yH7WW3zeKrRMuKt6sg5a"  # Frank, Professional Educator
+eleven_model = "eleven_v3"
+
+[footage]
+# The presenter take. key = "green" keys a green screen onto media/cyc.png; "none" uses the frame as filmed.
+path = "take/28287-1080.mp4"
+key = "green"
+key_colour = "0x66DD09"
+# Usable length of a stock take in seconds (eleven mode). In footage mode the file's real length is used.
+length = 15.9
+
+# One scene per line of speech, in order. lead / tail: seconds of picture before and after the line. shortest: the
+# scene never runs shorter. take_in: where the plate starts in a stock take (eleven mode only; footage mode starts
+# it at the moment the line was said). hold: keep the scene until a cue word plus this many seconds.
+
+[[scene]]
+name = "Open"
+line = "Hi, I'm Halleluyah. Let's wire some agents together."
+lead = 0.3
+tail = 0.55
+shortest = 3.0
+take_in = 0.0
+
+[[scene]]
+name = "Split"
+line = "Three patterns. Sequential chains models in a pipeline. Parallel runs several at once, and merges them. Hierarchical lets a router pick the specialist."
+lead = 0.25
+tail = 0.5
+shortest = 0.0
+take_in = 4.0
+
+[[scene]]
+name = "Bridge"
+line = "Let's start with the simplest one."
+lead = 0.2
+tail = 0.3
+shortest = 1.8
+take_in = 12.0
+
+[[scene]]
+name = "Section"
+line = "A single agent. One model, one tool, one clear job."
+lead = 0.2
+tail = 0.4
+shortest = 0.0
+take_in = 0.5
+
+[[scene]]
+name = "Code"
+line = "Here it is in code: a name, a model, Google Search as the tool, and one instruction. Run it, and the answer lands in state."
+lead = 0.1
+tail = 0.5
+shortest = 0.0
+take_in = 5.0
+hold = { cue = "CODE_STATE", seconds = 1.1 }
+
+[[scene]]
+name = "Bridge2"
+line = "But here's the catch with agents."
+lead = 0.15
+tail = 0.3
+shortest = 1.8
+take_in = 7.3
+
+[[scene]]
+name = "Focus"
+line = "Ask twice, and you can get two different plans. Verde Kitchen at seven, or Lotus Table at six thirty. Both pass, because each one meets what the group needs."
+lead = 0.2
+tail = 0.45
+shortest = 0.0
+take_in = 5.0
+hold = { cue = "FOCUS_BOTH", seconds = 2.3 }
+
+[[scene]]
+name = "Close"
+line = "So test the outcome, not the exact words."
+lead = 0.2
+tail = 0.6
+shortest = 0.0
+take_in = 11.0
+
+# Named word cues: the scenes build on these. The word must appear in that scene's line; nth picks a repeat.
+[[cue]]
+name = "SPLIT_SEQUENTIAL"
+scene = "Split"
+word = "Sequential"
+nth = 1
+
+[[cue]]
+name = "SPLIT_PARALLEL"
+scene = "Split"
+word = "Parallel"
+nth = 1
+
+[[cue]]
+name = "SPLIT_HIERARCHICAL"
+scene = "Split"
+word = "Hierarchical"
+nth = 1
+
+[[cue]]
+name = "SPLIT_SPECIALIST"
+scene = "Split"
+word = "specialist"
+nth = 1
+
+[[cue]]
+name = "CODE_CODE"
+scene = "Code"
+word = "code"
+nth = 1
+
+[[cue]]
+name = "CODE_NAME"
+scene = "Code"
+word = "name"
+nth = 1
+
+[[cue]]
+name = "CODE_MODEL"
+scene = "Code"
+word = "model"
+nth = 1
+
+[[cue]]
+name = "CODE_GOOGLE"
+scene = "Code"
+word = "Google"
+nth = 1
+
+[[cue]]
+name = "CODE_INSTRUCTION"
+scene = "Code"
+word = "instruction"
+nth = 1
+
+[[cue]]
+name = "CODE_RUN"
+scene = "Code"
+word = "Run"
+nth = 1
+
+[[cue]]
+name = "CODE_ANSWER"
+scene = "Code"
+word = "answer"
+nth = 1
+
+[[cue]]
+name = "CODE_STATE"
+scene = "Code"
+word = "state"
+nth = 1
+
+[[cue]]
+name = "FOCUS_VERDE"
+scene = "Focus"
+word = "Verde"
+nth = 1
+
+[[cue]]
+name = "FOCUS_LOTUS"
+scene = "Focus"
+word = "Lotus"
+nth = 1
+
+[[cue]]
+name = "FOCUS_BOTH"
+scene = "Focus"
+word = "Both"
+nth = 1

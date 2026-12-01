@@ -168,7 +168,8 @@ rustc --version; ffmpeg -version | head -1; nproc; free -g | head -2
 
 CODE = ("Cargo.toml", "Cargo.lock", "src", "media", "tools/encode.sh", "tools/plate.sh", "tools/segments.txt", "tools/words.json")
 HEAVY = ("runtime-media", "lipsync/out")  # the voice lines: only re-sent when they change. The plate is cut on the box (plate step).
-SOURCE = pathlib.Path(os.environ.get("PLATE_SOURCE", str(ROOT / "take/28287-1080.mp4")))
+# The take the plate is cut from: PLATE_SOURCE, else script.toml's [footage] path.
+SOURCE = pathlib.Path(os.environ.get("PLATE_SOURCE") or ROOT / __import__("tomllib").loads((ROOT / "script.toml").read_text())["footage"]["path"])
 
 
 def media_stamp():

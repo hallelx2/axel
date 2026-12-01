@@ -1,11 +1,23 @@
 #!/usr/bin/env bash
-# The speaker plate: the green-screen take keyed onto the cyc backdrop, cut to the film's own clock at 60 fps.
+# The speaker plate: the take (keyed onto the cyc backdrop, or as shot), cut to the film's own clock at 60 fps.
 # Plate frame N is shown on film frame N, so each layout (full, tall PiP, corner PiP) only crops it.
 # Segments (film start, film end, source in-point, seconds) are read from tools/segments.txt.
 set -euo pipefail
 SRC="$1"; OUT="$2"; TMP="$(mktemp -d)"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # Scene boundaries come from tools/segments.txt, which tools/voice.py writes from the voice (with src/cues.rs).
+# The key line says how the take becomes a plate: "green <colour>" keys a green-screen take onto the cyc backdrop;
+# "none" uses your own footage as shot (scaled to fill 1920x1080), for a take recorded in a real room.
+read -r KEY KEY_COLOUR < <(sed -n 's/^# key: //p' "$ROOT/tools/segments.txt"; echo "green 0x66DD09") || true
+KEY_COLOUR="${KEY_COLOUR:-0x66DD09}"
+if [ "$KEY" = "none" ]; then
+  GRAPH="[0:v]fps=60,scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,setsar=1,format=yuv420p[v]"
+  BG=()
+else
+  GRAPH="[0:v]fps=60,format=rgba,colorkey=$KEY_COLOUR:0.28:0.07,despill=type=green:mix=0.35:expand=0[k];[1:v]fps=60,format=rgba[bg];[bg][k]overlay=0:0:shortest=1,format=yuv420p[v]"
+  BG=(-loop 1 -i "$ROOT/media/cyc.png")
+fi
+echo "plate: key $KEY${KEY_COLOUR:+ $KEY_COLOUR}" >&2
 mapfile -t SEGS < <(grep -v '^#' "$ROOT/tools/segments.txt" | grep -v '^[[:space:]]*$')
 i=0
 for s in "${SEGS[@]}"; do
@@ -14,8 +26,7 @@ for s in "${SEGS[@]}"; do
   src_file="$SRC"
   if [ -n "${scene:-}" ] && [ -f "$ROOT/lipsync/out/$scene.60.mp4" ]; then src_file="$ROOT/lipsync/out/$scene.60.mp4"; in=0; fi
   n=$(python3 -c "print(round($b*60)-round($a*60))")
-  nice ffmpeg -v error -y -threads 8 -ss "$in" -i "$src_file" -loop 1 -i "$ROOT/media/cyc.png" -filter_complex \
-    "[0:v]fps=60,format=rgba,colorkey=0x66DD09:0.28:0.07,despill=type=green:mix=0.35:expand=0[k];[1:v]fps=60,format=rgba[bg];[bg][k]overlay=0:0:shortest=1,format=yuv420p[v]" \
+  nice ffmpeg -v error -y -threads 8 -ss "$in" -i "$src_file" "${BG[@]}" -filter_complex "$GRAPH" \
     -map "[v]" -frames:v "$n" -c:v libx264 -preset medium -crf 12 -g 60 -r 60 -an "$TMP/seg$i.mp4"
   echo "file '$TMP/seg$i.mp4'" >> "$TMP/list.txt"
   echo "seg$i: $a-$b ${scene:-} from $in of $(basename "$src_file") ($n frames)"
