@@ -437,3 +437,9 @@ Not in the repo: the reference video (someone else's post), the stock presenter 
 
 The first film is a study of a Google-style talk. The Google logo and Gemini branding are left out, and the lower
 third uses a neutral mark.
+
+## Licence
+
+Axel's code, scripts, skill and docs are under the [MIT licence](LICENSE). The Google Sans fonts in `film/media/`
+keep their own SIL Open Font License 1.1 ([`film/licences/`](film/licences/)), and LatentSync, which the lip-sync step
+downloads at run time, is Apache-2.0.

@@ -76,3 +76,11 @@ Most importantly, the whole thing was cheap, and these are the numbers I measure
 ![04-table-01](images/04-table-01.png)
 
 The entire build, including every test run and failed attempt, came to $0.43 on Modal, which my free credits covered, and at most $2.90 on Daytona across the three sandboxes I used. The slowest part was not rendering, which takes about two minutes, but downloading the finished file back from the sandbox, which Claude Code measured at 18 to 20 KB/s against about 370 KB/s for my connection in general, so a 17 MB film took around fifteen minutes to reach me, and moving the render somewhere with a faster pipe is the next thing on my list along with better lip-sync.
+
+## It is now Axel, a skill and a repo
+
+Once the first film worked I did not want it to stay a one-off, so I had Claude Code turn the whole thing into a framework I call Axel, for making explainers in this style either from an avatar, which is everything above, or from your own video. With your own video it transcribes the take, using Deepgram first and falling back to ElevenLabs or a local Whisper, finds each line of your script in it, and cuts the picture and the voice from the same moment, so there is nothing to lip-sync and a film costs about $0.15 to $0.20 instead of up to $0.85. It can also record your screen or drive a browser demo, put code, cards and screen recordings beside you, and time every build to the word you say, and the only file you edit is one script file that describes the scenes.
+
+It also does not have to be this Google look. I started from one reference video, studied its patterns and rebuilt them, and Axel now has a study command that does the measurable half of that for any video you bring, finding every cut, pulling a frame from each shot and lining up what was said over it, so you can take your own reference and make something like it.
+
+The whole thing is a Claude Code skill as well, which means I can now just ask Claude Code for an explainer and it knows the workflow, the commands and the mistakes I already paid for, and the code, the skill and a full write-up from A to Z with every cost I measured are on GitHub at github.com/hallelx2/axel.
