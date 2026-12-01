@@ -1,4 +1,4 @@
-//! `google-stage render` writes output/google-stage-master.mkv (lossless FFV1 + the audio mix); tools/encode.sh makes
+//! `axel-film render` writes output/film-master.mkv (lossless FFV1 + the audio mix); tools/encode.sh makes
 //! the MP4. `frame 9s,25s -o dir`, `strip` and `render 22s..30s` come from the FFrames CLI.
 use std::path::Path;
 use std::process::ExitCode;
@@ -6,7 +6,7 @@ use std::process::ExitCode;
 use fframes::cli::Renderer;
 use fframes::{AudioMixOptions, CombinedMediaProvider, EncoderOptions, LimiterOptions, MediaDirectory, MediaProvider, RenderOptions, cli};
 use fframes_skia_renderer::{SkiaPipelineConfig, cli::SkiaRenderers};
-use google_stage::{Film, FilmMedia};
+use axel_film::{Film, FilmMedia};
 
 fn run() -> Result<ExitCode, Box<dyn std::error::Error>> {
     let media = FilmMedia::new()?;
@@ -28,7 +28,7 @@ fn run() -> Result<ExitCode, Box<dyn std::error::Error>> {
             ..Default::default()
         },
     )
-    .default_output(root.join("output/google-stage-master.mkv"))
+    .default_output(root.join("output/film-master.mkv"))
     // Skia on the CPU unless --renderer says otherwise: text and shapes land on sub-pixel positions, so slow
     // camera moves glide instead of stepping a whole pixel at a time.
     .renderers(SkiaRenderers { default: Some(Renderer::SkiaCpu), pipeline: SkiaPipelineConfig::default() })
@@ -39,7 +39,7 @@ fn main() -> ExitCode {
     match run() {
         Ok(code) => code,
         Err(error) => {
-            eprintln!("google-stage: {error}");
+            eprintln!("axel-film: {error}");
             ExitCode::FAILURE
         }
     }

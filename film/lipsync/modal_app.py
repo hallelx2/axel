@@ -27,7 +27,7 @@ image = (
     )
 )
 
-app = modal.App("google-stage-lipsync", image=image)
+app = modal.App("axel-lipsync", image=image)
 volume = modal.Volume.from_name("latentsync-weights", create_if_missing=True)
 
 

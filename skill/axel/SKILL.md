@@ -1,11 +1,11 @@
 ---
-name: presenter-stage-film
+name: axel
 description: Make a talk-to-camera explainer film where a real presenter shares the frame with animated slides, voiced by ElevenLabs, lip-synced on Modal and drawn frame by frame in Rust (FFrames + Skia, 60 fps) on a Daytona box. Use when replicating a keynote or stage look from a reference video, putting a green-screen presenter beside slides, re-voicing or lip-syncing footage, timing slide builds to a voice, or designing slide styles the presenter sits inside.
 ---
 
 # Presenter stage film
 
-The worked example, its code and its measured costs live in `~/dev/presenter-stage-film` (README.md is the A–Z with
+The worked example, its code and its measured costs live in `~/dev/axel` (README.md is the A–Z with
 code excerpts). Copy `film/` as the starting crate for a new film; every step below has its script there.
 
 ## Three rules that hold the film together

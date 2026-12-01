@@ -217,7 +217,7 @@ python3 tools/daytona.py sync      # uploads the crate; skips media whose hash h
 python3 tools/daytona.py plate     # uploads the take once, cuts the presenter plate on the box
 python3 tools/daytona.py build     # cargo build --release (about 100 s warm)
 python3 tools/daytona.py frames 2,9,25   # stills for checking
-python3 tools/daytona.py render    # FFV1 master -> output/google-stage.mp4 (render about 130 s)
+python3 tools/daytona.py render    # FFV1 master -> output/film.mp4 (render about 130 s)
 python3 tools/daytona.py down      # delete the box
 ```
 
@@ -343,7 +343,7 @@ box's per-hour cost is small, and most of a render session was spent waiting on 
 
 ## Running it again
 
-The [`skill/presenter-stage-film/SKILL.md`](skill/presenter-stage-film/SKILL.md) skill walks an agent through the
+The [`skill/axel/SKILL.md`](skill/axel/SKILL.md) skill walks an agent through the
 same process for a new script or a new look. In short:
 
 ```bash

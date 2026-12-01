@@ -1,9 +1,9 @@
 [package]
-name = "google-stage"
+name = "axel-film"
 version = "0.1.0"
 edition = "2024"
 publish = false
-description = "A talk-to-camera explainer in the Google stage look, written frame by frame with FFrames."
+description = "The Axel film engine: a presenter and slides drawn frame by frame with FFrames + Skia at 60 fps. Ships with the Google-stage example."
 
 [dependencies]
 # Same pinned FFrames and features as MBPrep's films, so skia-bindings finds a prebuilt Skia (the build box cannot

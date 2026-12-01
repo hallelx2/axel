@@ -5,7 +5,7 @@
     python3 tools/daytona.py plate              # cut the speaker plate on the box from the take (uploaded once)
     python3 tools/daytona.py build              # cargo build --release (first build fetches prebuilt Skia + FFmpeg)
     python3 tools/daytona.py frames 2,9,25      # stills at those seconds -> output/frames/
-    python3 tools/daytona.py render             # full render -> FFV1 master -> output/google-stage.mp4
+    python3 tools/daytona.py render             # full render -> FFV1 master -> output/film.mp4
     python3 tools/daytona.py down               # delete the sandbox
 
 The sandbox id lives in .sandbox; `all` runs sync, build and render in one go. Long steps run detached and are
@@ -78,7 +78,7 @@ class Box:
     def __init__(self, sid=None, snapshot="daytona-large"):
         if sid is None:
             made = call("POST", "/sandbox", {"snapshot": snapshot, "autoStopInterval": 60, "autoDeleteInterval": 240,
-                                             "labels": {"purpose": "google-stage-render"}})
+                                             "labels": {"purpose": "axel-render"}})
             sid = made["id"]
         self.id = sid
         for _ in range(180):
@@ -242,7 +242,7 @@ def main():
             specs = ",".join(s if s[-1].isalpha() else s + "s" for s in args[0].split(","))
             out = ROOT / "output/frames"
             out.mkdir(parents=True, exist_ok=True)
-            log = b.run_long(CARGO + f"rm -rf /tmp/frames && ./target/release/google-stage --renderer skia-cpu frame {specs} -o /tmp/frames"
+            log = b.run_long(CARGO + f"rm -rf /tmp/frames && ./target/release/axel-film --renderer skia-cpu frame {specs} -o /tmp/frames"
                              " && cd /tmp/frames && tar czf /tmp/frames.tgz *.png", 900, every=5, label="frames")
             print(log[-1500:], file=sys.stderr)
             b.download("/tmp/frames.tgz", out / "frames.tgz")
@@ -252,17 +252,17 @@ def main():
             print("\n".join(str(p) for p in sorted(out.glob("*.png"))))
         elif step == "clip":
             rng = args[0]
-            b.run_long(CARGO + f"./target/release/google-stage --renderer skia-cpu render {rng} -o /tmp/clip.mkv"
+            b.run_long(CARGO + f"./target/release/axel-film --renderer skia-cpu render {rng} -o /tmp/clip.mkv"
                        " && ffmpeg -v error -y -i /tmp/clip.mkv -c:v libx264 -crf 14 -preset medium -pix_fmt yuv420p"
                        " -colorspace bt709 -color_primaries bt709 -color_trc bt709 -c:a aac -b:a 192k /tmp/clip.mp4",
                        1800, every=10, label="clip")
             b.download("/tmp/clip.mp4", ROOT / "output/clip.mp4")
             print(ROOT / "output/clip.mp4")
         elif step == "render":
-            b.run_long(CARGO + "./target/release/google-stage --renderer skia-cpu render && bash tools/encode.sh",
+            b.run_long(CARGO + "./target/release/axel-film --renderer skia-cpu render && bash tools/encode.sh",
                        5400, every=20, label="render")
-            b.download(f"{REMOTE}/output/google-stage.mp4", ROOT / "output/google-stage.mp4")
-            print(ROOT / "output/google-stage.mp4")
+            b.download(f"{REMOTE}/output/film.mp4", ROOT / "output/film.mp4")
+            print(ROOT / "output/film.mp4")
         elif step == "sh":
             print(b.run(CARGO + " ".join(args), 900))
         else:

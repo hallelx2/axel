@@ -6,8 +6,8 @@ set -euo pipefail
 # an encoder reading those would drop it as a duplicate. setpts renumbers frames 0..N-1 at exactly 60 fps.
 # CRF 18 is visually lossless here (SSIM checked against the FFV1 master) at about half the size of CRF 14.
 cd "$(dirname "$0")/.."
-in="output/google-stage-master.mkv"
-out="output/google-stage.mp4"
+in="output/film-master.mkv"
+out="output/film.mp4"
 ffmpeg -hide_banner -loglevel error -y -i "$in" \
   -vf "setpts=N/(60*TB),scale=out_color_matrix=bt709:out_range=tv,format=yuv420p" -r 60 -fps_mode cfr \
   -c:v libx264 -preset slow -crf "${CRF:-18}" -profile:v high -tune animation \
