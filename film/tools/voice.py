@@ -110,6 +110,9 @@ def speak(key, text):
 VOICE_MODES = ("footage", "edge", "eleven")
 SCENE_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
 CUE_NAME = re.compile(r"[A-Z][A-Z0-9_]*")
+# The constants src/cues.rs always defines; a cue of the same name would define one twice.
+GENERATED = {"SCENES", "TOTAL", "TAKE", "VOICE", "VOICE_SPOKEN", "KINDS", "SCREEN_TITLES", "SCREEN_ZOOMS", "CARDS",
+             "BROLL_CAPTIONS", "MUSIC", "LOWER_THIRD"}
 
 
 def rust_str(text):
@@ -298,8 +301,9 @@ def check_script():
     cue_names = [c["name"] for c in SCRIPT.get("cue", [])]
     for n in cue_names:
         # Cue names are written as Rust constants as they stand; LEAD_ belongs to the scenes' leads.
-        if not CUE_NAME.fullmatch(n) or n.startswith("LEAD_"):
-            sys.exit(f"[[cue]] name {n!r}: use CAPITALS, digits and _ only, starting with a letter, not LEAD_")
+        if not CUE_NAME.fullmatch(n) or n.startswith("LEAD_") or n in GENERATED:
+            sys.exit(f"[[cue]] name {n!r}: use CAPITALS, digits and _ only, starting with a letter, not LEAD_ and "
+                     f"not one of {', '.join(sorted(GENERATED))}")
     if len(set(cue_names)) != len(cue_names):
         sys.exit("script.toml: [[cue]] names must be unique")
     cue_scene = {c["name"]: c["scene"] for c in SCRIPT.get("cue", [])}
@@ -352,7 +356,8 @@ def check_script():
     for m in MUSIC:
         if m.get("from", SCRIPT["scene"][0]["name"]) not in names:
             sys.exit(f"[[music]] {m.get('path')}: from = {m.get('from')!r} is not a scene")
-        if re.fullmatch(r"(\./)?runtime-media/music-[^/]*\.mp3", m["path"]):
+        track = (ROOT / m["path"]).resolve()
+        if track.parent == (ROOT / "runtime-media").resolve() and re.fullmatch(r"music-.*\.mp3", track.name):
             # Those names are this script's own output, which each run replaces or removes.
             sys.exit(f"[[music]] {m['path']}: keep tracks out of runtime-media/music-*.mp3 (use music/)")
         if not (ROOT / m["path"]).exists():
