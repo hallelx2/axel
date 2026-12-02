@@ -65,6 +65,7 @@ bin/axel render
 bin/axel stock videos programmer      # licensed Mixkit clips for a tag, each marked FREE or RESTRICTED
 bin/axel stock music tag/chill        # tracks: id, length, title, artist, mood
 bin/axel stock fetch film/scripts/hook.stock.toml   # download them; any Restricted clip is refused
+film/tools/own_clips.sh                 # the hook's other five clips, made from docs/img and a voice line
 #   a script whose scenes are kind = "broll", with a [[music]] bed and mode = "edge" (or "eleven")
 AXEL_SCRIPT=scripts/hook.toml bin/axel clock
 AXEL_SCRIPT=scripts/hook.toml bin/axel render
@@ -165,7 +166,7 @@ lead-shrinking handles.
 ## Faceless films, in detail
 
 A faceless explainer is a voice over pictures that change on the words: stock clips in the hook, then diagrams and
-code. A script with no presenter scene (`full`, `card`, `split`, `section`, `focus`, `screen`) is faceless, needs
+code. A script with no scene of a presenter kind (`full`, `card`, `split`, `section`, `focus` or `screen`) is faceless, needs
 no footage (`[footage] path = "none"`) and draws no name card unless it has a `[presenter]` table.
 
 ```toml

@@ -2,10 +2,10 @@
 
     python3 tools/stock.py videos <tag> [n]    clips for a tag, each with the licence read from its own page
     python3 tools/stock.py music <tag> [n]     tracks for a tag or genre: title, artist, length, mood
-    python3 tools/stock.py fetch [stock.toml]  download everything in the manifest, refusing any clip not under the
-                                               Free licence, and write runtime-media/broll/LICENCES.md
+    python3 tools/stock.py fetch <stock.toml>  download everything in the manifest, refusing any clip not under the
+                                               Free licence, and record each in runtime-media/broll/LICENCES.md
 
-The manifest (film/stock.toml) is what goes in git; the media does not, since Mixkit's licence lets you use the files
+A manifest (scripts/hook.stock.toml is one) is what goes in git; the media does not, since Mixkit's licence lets you use the files
 in a film but not hand them out on their own:
 
     [[clip]]
@@ -20,10 +20,16 @@ in a film but not hand them out on their own:
 
 Mixkit marks every video Free (commercial use) or Restricted (personal, non-commercial only), so each clip's page is
 read and a Restricted one is refused. All Mixkit music is under its one Free licence. For anything else (Pexels,
-Pixabay, a clip you made), put the file in runtime-media/broll/ yourself and note its licence in LICENCES.md.
+Pixabay, a clip you made), put the file in runtime-media/broll/ yourself and note its licence in LICENCES.md, outside
+the block fetch maintains (fetch keeps every line you write there).
+
+Each download lands under a temporary name and is renamed into place only when whole, and a .source file beside it
+records which Mixkit item it is: change a manifest entry's mixkit (or quality) and the next fetch replaces the file
+instead of keeping the old clip under the new clip's licence row.
 """
 import html
 import json
+import os
 import pathlib
 import re
 import sys
@@ -36,6 +42,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 BROLL = ROOT / "runtime-media/broll"
 MUSIC = ROOT / "music"
 UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) axel-stock"}
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
+BEGIN, END = "<!-- stock.py fetch: begin (rewritten on every fetch) -->", "<!-- stock.py fetch: end -->"
 
 
 def get(url, binary=False, tries=4, fatal=True):
@@ -102,23 +110,73 @@ def music(tag, n=12):
         sys.exit(f"no tracks under {tag!r}: try a genre such as ambient, hip-hop, downtempo, or a tag such as chill")
 
 
+def dest_for(kind, name, folder, ext):
+    """The file a manifest entry is saved as: a bare name inside its media folder, never a path out of it."""
+    if not isinstance(name, str) or not NAME.fullmatch(name):
+        sys.exit(f"{kind} name {name!r}: use letters, digits, - and _ only (it becomes {folder.name}/<name>{ext})")
+    dest = (folder / f"{name}{ext}").resolve()
+    if dest.parent != folder.resolve():
+        sys.exit(f"{kind} {name}: resolves outside {folder}")
+    return dest
+
+
+def current(dest, source):
+    """Whether dest is a whole download of exactly this source (its .source file says so)."""
+    side = dest.with_name(dest.name + ".source")
+    return dest.exists() and side.exists() and side.read_text().strip() == source
+
+
+def save(dest, data, source):
+    """Write to a temporary name, then rename into place: an interrupted fetch never leaves a partial file at dest."""
+    part = dest.with_name(f".{dest.name}.part")
+    part.write_bytes(data)
+    os.replace(part, dest)
+    side = dest.with_name(dest.name + ".source")
+    side.with_name(side.name + ".part").write_text(source + "\n")
+    os.replace(side.with_name(side.name + ".part"), side)
+
+
+def write_licences(rows):
+    """Rewrite only fetch's own block of LICENCES.md, keeping every line written outside it, after each asset, so the
+    record always matches what is on disk."""
+    path = BROLL / "LICENCES.md"
+    text = path.read_text() if path.exists() else "# Licences of the b-roll and music in this film\n\nAdd your own clips' licences outside the block below.\n"
+    block = "\n".join([BEGIN,
+                       "Mixkit Free licence: commercial use, no attribution required, not to be redistributed as standalone",
+                       "files (https://mixkit.co/license/).", "",
+                       "| File | Source | Licence |", "|---|---|---|", *rows.values(), END])
+    if BEGIN in text and END in text:
+        head, rest = text.split(BEGIN, 1)
+        text = head + block + rest.split(END, 1)[1]
+    else:
+        text = text.rstrip("\n") + "\n\n" + block + "\n"
+    part = path.with_name(".LICENCES.md.part")
+    part.write_text(text)
+    os.replace(part, path)
+
+
 def fetch(manifest):
     spec = tomllib.loads(pathlib.Path(manifest).read_text())
     BROLL.mkdir(parents=True, exist_ok=True)
     MUSIC.mkdir(parents=True, exist_ok=True)
-    rows = ["# Licences of the b-roll and music in this film", "",
-            "Written by `tools/stock.py fetch`. Mixkit Free licence: commercial use, no attribution required, not to be",
-            "redistributed as standalone files (https://mixkit.co/license/).", "",
-            "| File | Source | Licence |", "|---|---|---|"]
+    rows = {}
+    path = BROLL / "LICENCES.md"
+    if path.exists() and BEGIN in (old := path.read_text()):
+        # Rows of earlier fetches (other manifests) stay while their files are still here.
+        for line in old.split(BEGIN, 1)[1].split(END, 1)[0].splitlines():
+            m = re.match(r"\| (broll|music)/([^ |]+) \|", line)
+            if m and ((BROLL if m.group(1) == "broll" else MUSIC) / m.group(2)).exists():
+                rows[f"{m.group(1)}/{m.group(2)}"] = line
     for c in spec.get("clip", []):
-        slug, q = c["mixkit"], c.get("quality", 720)
+        slug, q = c["mixkit"], int(c.get("quality", 720))
+        dest = dest_for("clip", c.get("name"), BROLL, ".mp4")
         cid = slug.rsplit("-", 1)[-1]
         lic, secs, title = clip_licence(slug)
         if lic != "videoFree":
             sys.exit(f"clip {c['name']}: {slug} is under {lic or 'an unknown licence'}, not Mixkit's Free licence; pick "
                      f"another (tools/stock.py videos <tag> marks them)")
-        dest = BROLL / f"{c['name']}.mp4"
-        if not dest.exists():
+        source = f"mixkit-video {slug} {q}"
+        if not current(dest, source):
             # Not every clip is published at every size, and newer ones live at another address: the sizes the clip's
             # page offers, the asked one first, then down.
             page = get(f"https://mixkit.co/free-stock-video/{slug}/")
@@ -127,20 +185,23 @@ def fetch(manifest):
             for size in sorted((s for s in offered if s <= q), reverse=True):
                 data = get(offered[size], binary=True, fatal=False)
                 if data:
-                    dest.write_bytes(data)
+                    save(dest, data, source)
                     break
             else:
                 sys.exit(f"clip {c['name']}: {slug} has no download at {q}p or below")
         print(f"clip  {dest.relative_to(ROOT)}  {dest.stat().st_size / 1e6:5.1f} MB  {secs} s  {title}", file=sys.stderr)
-        rows.append(f"| broll/{dest.name} | [{title}](https://mixkit.co/free-stock-video/{slug}/) | Mixkit Video Free |")
+        rows[f"broll/{dest.name}"] = f"| broll/{dest.name} | [{title}](https://mixkit.co/free-stock-video/{slug}/) | Mixkit Video Free |"
+        write_licences(rows)
     for t in spec.get("track", []):
         tid = int(t["mixkit"])
-        dest = MUSIC / f"{t['name']}.mp3"
-        if not dest.exists():
-            dest.write_bytes(get(f"https://assets.mixkit.co/music/{tid}/{tid}.mp3", binary=True))
+        dest = dest_for("track", t.get("name"), MUSIC, ".mp3")
+        source = f"mixkit-music {tid}"
+        if not current(dest, source):
+            save(dest, get(f"https://assets.mixkit.co/music/{tid}/{tid}.mp3", binary=True), source)
         print(f"track {dest.relative_to(ROOT)}  {dest.stat().st_size / 1e6:5.1f} MB  mixkit music {tid}", file=sys.stderr)
-        rows.append(f"| music/{dest.name} | Mixkit music {tid} | Mixkit Stock Music Free |")
-    (BROLL / "LICENCES.md").write_text("\n".join(rows) + "\n")
+        rows[f"music/{dest.name}"] = f"| music/{dest.name} | Mixkit music {tid} | Mixkit Stock Music Free |"
+        write_licences(rows)
+    write_licences(rows)
     print(BROLL / "LICENCES.md")
 
 
@@ -152,7 +213,7 @@ if __name__ == "__main__":
         videos(a[1], int(a[2]) if len(a) > 2 else 12)
     elif a[0] == "music" and len(a) > 1:
         music(a[1], int(a[2]) if len(a) > 2 else 12)
-    elif a[0] == "fetch":
-        fetch(a[1] if len(a) > 1 else ROOT / "stock.toml")
+    elif a[0] == "fetch" and len(a) > 1:
+        fetch(a[1])
     else:
         sys.exit(__doc__)

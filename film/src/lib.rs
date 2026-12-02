@@ -273,9 +273,13 @@ mod tests {
             })
             .collect();
         assert_eq!(segs.len(), SCENES.len());
-        for ((_, a, b), (sa, sb, src)) in SCENES.iter().zip(&segs) {
+        for (((_, a, b), (sa, sb, src)), kind) in SCENES.iter().zip(&segs).zip(KINDS) {
             assert!((a - sa).abs() < 1e-4 && (b - sb).abs() < 1e-4, "segment {sa}..{sb} != scene {a}..{b}");
-            assert!(*src >= 0.0, "segment {sa}..{sb} starts before the take");
+            if *src < 0.0 {
+                // A blank stretch of the plate (-1): only for a scene that does not draw the presenter.
+                assert!(["code", "broll"].contains(&kind), "segment {sa}..{sb} is blank under a {kind} scene");
+                continue;
+            }
             assert!(src + (b - a) <= cues::TAKE, "segment {sa}..{sb} runs past the end of the take");
         }
     }

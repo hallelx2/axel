@@ -3,11 +3,13 @@
 # and Edge voice support.
 #
 #   python3 tools/stock.py fetch scripts/hook.stock.toml     # the licensed clips and the track
+#   tools/own_clips.sh                                        # Axel's own five clips, from this repository
 #   AXEL_SCRIPT=scripts/hook.toml python3 tools/voice.py      # voice the lines, write the clock
 #   AXEL_SCRIPT=scripts/hook.toml ../bin/axel render
 #
-# The clips under runtime-media/broll/ that are not in hook.stock.toml are Axel's own: the first film and its teaser
-# (docs/img), the study's contact sheet, a waveform of a voice line and the Kandinsky S2V avatar take.
+# The clips under runtime-media/broll/ that are not in hook.stock.toml are Axel's own, made by tools/own_clips.sh:
+# the first film and its teaser (docs/img), the study's contact sheet, a waveform of a voice line and the avatar take
+# (AVATAR=path/to/take.mp4; without one, a still of the first film stands in).
 
 [voice]
 # A stand-in until the cloned voice exists: Edge's Nigerian English male voice.

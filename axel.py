@@ -19,7 +19,7 @@ Three ways in:
   axel lipsync [scene...]           re-drive the presenter's mouth to the voice on Modal (avatar mode)
   axel take                         fetch the stock green-screen presenter (Mixkit 28287) into film/take/
   axel stock videos|music <tag> [n] licensed Mixkit clips or tracks for a tag, each clip's licence read from its page
-  axel stock fetch [stock.toml]     download a manifest's clips and tracks, refusing any clip not under the Free licence
+  axel stock fetch <stock.toml>     download a manifest's clips and tracks, refusing any clip not under the Free licence
   axel box <step> [...]             the Daytona build box: up, sync, plate, build, test, frames, clip, render, down
   axel render                       sync, plate, screens, build, test and render on the box -> film/output/film.mp4
   axel gif <in.mp4> <out.gif> [w] [fps] [start] [len]
