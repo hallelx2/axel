@@ -15,6 +15,22 @@ key_colour = "0x66DD09"
 # Usable length of a stock take in seconds (eleven mode). In footage mode the file's real length is used.
 length = 15.9
 
+# The name card in the lower left. Leave [presenter] out for none (a faceless film usually has none).
+[presenter]
+name = "Halleluyah"
+role = "Agents Engineering"
+
+# Music beds, optional: one [[music]] per track, each playing from the start of scene `from` until the next track or
+# the end of the film. Each is loudness-matched to the voice, so gain_db is how far it sits under the voice
+# (reference explainers sit about 11 dB under); duck_db lowers it further while a line is spoken.
+# [[music]]
+# path = "music/bed.mp3"
+# from = "Open"
+# gain_db = -11.0
+# duck_db = -4.0
+# in = 0.0        # seconds into the track it starts
+# fade = 1.5
+
 # One scene per line of speech, in order. lead / tail: seconds of picture before and after the line. shortest: the
 # scene never runs shorter. take_in: where the plate starts in a stock take (eleven mode only; footage mode starts
 # it at the moment the line was said). hold: keep the scene until a cue word plus this many seconds.
@@ -31,6 +47,11 @@ length = 15.9
 #   title = "app.example.com"           the text in the window's address bar
 #   zoom = [{ cue = "DEMO_CLICK", x = 0.72, y = 0.18, zoom = 2.0 }, { cue = "DEMO_DONE", zoom = 1.0 }]
 #     camera moves that land on spoken words: x, y are fractions of the recording, zoom 1 is the whole window.
+#   broll    full-frame stock or generated footage, no presenter, cutting from clip to clip on spoken words:
+#            clips = [{ path = "runtime-media/broll/crew.mp4", in = 2.0, caption = "optional text over it" },
+#                     { path = "runtime-media/broll/disk.mp4", cue = "DISK" }]
+#            the first clip opens the scene; each later one cuts in on its [[cue]] word. A script made only of broll
+#            and code scenes is faceless: it needs no take ([footage] path = "none").
 
 [[scene]]
 name = "Open"

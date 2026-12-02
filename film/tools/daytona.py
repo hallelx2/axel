@@ -165,10 +165,18 @@ rustc --version; ffmpeg -version | head -1; nproc; free -g | head -2
 
 
 CODE = ("Cargo.toml", "Cargo.lock", "src", "media", "tools/encode.sh", "tools/plate.sh", "tools/segments.txt", "tools/words.json",
-        "tools/screens.txt", "tools/screen_plate.sh", "script.toml")
-HEAVY = ("runtime-media", "lipsync/out")  # the voice lines: only re-sent when they change. The plate is cut on the box (plate step).
-# The take the plate is cut from: PLATE_SOURCE, else script.toml's [footage] path.
-SOURCE = pathlib.Path(os.environ.get("PLATE_SOURCE") or ROOT / __import__("tomllib").loads((ROOT / os.environ.get("AXEL_SCRIPT", "script.toml")).read_text())["footage"]["path"])
+        "tools/screens.txt", "tools/screen_plate.sh", "tools/brolls.txt", "tools/broll_plate.sh", "script.toml")
+# The voice lines, music beds and b-roll clips: only re-sent when they change. The speaker and b-roll plates are cut on
+# the box (plate step), so only their sources travel.
+HEAVY = ("runtime-media", "lipsync/out")
+# The take the plate is cut from: PLATE_SOURCE, else script.toml's [footage] path. "none" for a faceless film.
+_FOOTAGE = __import__("tomllib").loads((ROOT / os.environ.get("AXEL_SCRIPT", "script.toml")).read_text()).get("footage", {})
+SOURCE = pathlib.Path(os.environ.get("PLATE_SOURCE") or ROOT / _FOOTAGE.get("path", "none"))
+
+
+def faceless():
+    """No scene shows the presenter: tools/voice.py writes `# take: none` into the segments."""
+    return "# take: none" in (ROOT / "tools/segments.txt").read_text()
 
 
 def media_stamp():
@@ -176,7 +184,7 @@ def media_stamp():
     import hashlib
     h = hashlib.sha1()
     for p in sorted([*(ROOT / "runtime-media").rglob("*"), *(ROOT / "lipsync/out").glob("*.60.mp4")]):
-        if p.is_file() and p.name != "plate.mp4":
+        if p.is_file() and p.name not in ("plate.mp4", "broll.mp4"):
             st = p.stat()
             h.update(f"{p.name}:{st.st_size}:{int(st.st_mtime)}".encode())
     return h.hexdigest()
@@ -189,7 +197,7 @@ def tarball(names):
             p = ROOT / name
             if p.exists():
                 # Not the plate (cut on the box) and not LatentSync's raw 25 fps clips (only the merged .60 are used).
-                t.add(p, arcname=name, filter=lambda ti: None if ti.name.endswith(("plate.mp4", ".25.mp4")) else ti)
+                t.add(p, arcname=name, filter=lambda ti: None if ti.name.endswith(("plate.mp4", "broll.mp4", ".25.mp4")) else ti)
     return buf.getvalue()
 
 
@@ -226,7 +234,7 @@ def main():
             names = CODE + (HEAVY if heavy else ())
             data = tarball(names)
             b.upload(data, "/tmp/film.tgz")
-            wipe = "src media" + (" runtime-media/vo*.mp3 lipsync/out" if heavy else "")
+            wipe = "src media" + (" runtime-media/vo*.mp3 runtime-media/music-*.mp3 runtime-media/broll lipsync/out" if heavy else "")
             # Under sh: the box's login shell is zsh, which fails a glob that matches nothing (a fresh box).
             b.run("sh -c '" + f"mkdir -p {REMOTE} && cd {REMOTE} && rm -rf {wipe} && tar xzf /tmp/film.tgz"
                   + (f" && echo {stamp} > .media-stamp" if heavy else "") + "'")
@@ -240,14 +248,20 @@ def main():
             print(b.run_long(CARGO + "rc=0; cargo test --release > /tmp/test.log 2>&1 || rc=$?; grep -E -A12 '^test |test result|panicked|^error' /tmp/test.log | head -150 || true; exit $rc",
                              3600, label="test")[-4000:])
         elif step == "plate":
-            # The green-screen take goes up once; the plate is cut from it here, so it never crosses the network.
-            have = b.run(f"sh -c 'stat -c %s /home/daytona/take.mp4 2>/dev/null || echo 0'").strip()
-            if have != str(SOURCE.stat().st_size):
-                b.upload(SOURCE.read_bytes(), "/home/daytona/take.mp4")
-                print(f"uploaded the take ({SOURCE.stat().st_size / 1e6:.1f} MB)", file=sys.stderr)
-            print(b.run_long(f"cd {REMOTE} && mkdir -p runtime-media && bash tools/plate.sh /home/daytona/take.mp4 runtime-media/plate.mp4"
-                             " && ffprobe -v error -count_frames -select_streams v -show_entries stream=nb_read_frames,r_frame_rate"
-                             " -of csv=p=0 runtime-media/plate.mp4", 3600, label="plate")[-600:])
+            if faceless():
+                b.run(f"sh -c 'rm -f {REMOTE}/runtime-media/plate.mp4'")
+                print("faceless film: no speaker plate", file=sys.stderr)
+            else:
+                # The green-screen take goes up once; the plate is cut from it here, so it never crosses the network.
+                have = b.run(f"sh -c 'stat -c %s /home/daytona/take.mp4 2>/dev/null || echo 0'").strip()
+                if have != str(SOURCE.stat().st_size):
+                    b.upload(SOURCE.read_bytes(), "/home/daytona/take.mp4")
+                    print(f"uploaded the take ({SOURCE.stat().st_size / 1e6:.1f} MB)", file=sys.stderr)
+                print(b.run_long(f"cd {REMOTE} && mkdir -p runtime-media && bash tools/plate.sh /home/daytona/take.mp4 runtime-media/plate.mp4"
+                                 " && ffprobe -v error -count_frames -select_streams v -show_entries stream=nb_read_frames,r_frame_rate"
+                                 " -of csv=p=0 runtime-media/plate.mp4", 3600, label="plate")[-600:])
+            # The b-roll plate is cut here from the clips that went up with the voice lines (none: it removes a stale one).
+            print(b.run_long(f"cd {REMOTE} && bash tools/broll_plate.sh runtime-media/broll.mp4", 3600, label="broll")[-900:])
         elif step == "build":
             b.run_long(CARGO + "rc=0; cargo build --release > /tmp/build.log 2>&1 || rc=$?; grep -E '^\\s*(error|warning: unused|-->|Compiling axel|Finished)|error\\[' /tmp/build.log || true; exit $rc",
                        3600, label="build")

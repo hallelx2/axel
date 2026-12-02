@@ -1,0 +1,32 @@
+# The licensed stock in the hook pilot (scripts/hook.toml): python3 tools/stock.py fetch scripts/hook.stock.toml
+[[clip]]
+name = "frustrated"
+mixkit = "tired-man-sleeping-at-his-desk-in-the-office-24055"
+
+[[clip]]
+name = "crew"
+mixkit = "film-crew-preparing-show-for-tv-22973"
+
+[[clip]]
+name = "laptop"
+mixkit = "hands-typing-on-a-laptop-with-a-green-screen-display-100321"
+
+[[clip]]
+name = "late"
+mixkit = "exhausted-worker-having-a-break-late-at-night-24063"
+
+[[clip]]
+name = "editing"
+mixkit = "timelapse-of-a-person-editing-a-video-5381"
+
+[[clip]]
+name = "code"
+mixkit = "computer-hacker-logging-a-website-with-code-47321"
+
+[[clip]]
+name = "programmer"
+mixkit = "experienced-programmer-working-on-a-computer-41643"
+
+[[track]]
+name = "digital-clouds"
+mixkit = 175

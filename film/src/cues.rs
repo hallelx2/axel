@@ -68,3 +68,13 @@ pub const CODE_STATE: f32 = 8.400;
 pub const FOCUS_VERDE: f32 = 2.640;
 pub const FOCUS_LOTUS: f32 = 4.640;
 pub const FOCUS_BOTH: f32 = 6.320;
+
+/// B-roll captions: (film second on, film second off, text), drawn over the clip.
+pub const BROLL_CAPTIONS: [(f32, f32, &str); 0] = [
+];
+/// Music beds: (file, film second it starts, film second it ends, gain dB against the voice, extra dB while the
+/// voice speaks, fade seconds). Each file is loudness-matched to the voice lines, so the gain is relative to them.
+pub const MUSIC: [(&str, f32, f32, f32, f32, f32); 0] = [
+];
+/// The name card (script.toml [presenter]); None draws no lower third.
+pub const LOWER_THIRD: Option<(&str, &str)> = Some(("Halleluyah", "Agents Engineering"));

@@ -1,4 +1,4 @@
-"""Set the film's clock from its voice: an ElevenLabs voice, or the presenter's own take.
+"""Set the film's clock from its voice: an ElevenLabs voice, a free Edge voice, or the presenter's own take.
 
     python3 tools/voice.py                 # mode from script.toml: voice every line, or cut them from the take
     python3 tools/voice.py --cues-only     # rewrite the clock from tools/words.json (no API calls)
@@ -7,12 +7,16 @@ Reads film/script.toml (scenes, lines, cue words, voice mode, footage). Writes:
   runtime-media/vo0N.mp3   one file per line, loudness-matched (48 kHz mono)
   tools/words.json         each word's start and length within its line
   tools/footage.json       footage mode only: where each line was said in the take, and the take's length
+  tools/brolls.txt         b-roll scenes: which clip plays over which stretch of the film (tools/broll_plate.sh)
+  runtime-media/music-NN.mp3  each [[music]] track, loudness-matched to the voice so its gain is relative to it
   src/cues.rs              the film clock: SCENES, VOICE, TOTAL, TAKE and the named word cues the scenes build on
   tools/segments.txt       the same scene boundaries for tools/plate.sh, with each scene's source in-point and key
 
-Two modes, one clock:
+Three modes, one clock:
   eleven   each line is voiced by ElevenLabs (/with-timestamps gives every character a time). The plate comes from a
            stock take at the scene's take_in.
+  edge     each line is voiced by Microsoft Edge's free neural voices (edge-tts, which reports every word's time). A
+           stand-in for when there is no ElevenLabs plan or cloned voice; set [voice] edge_voice.
   footage  the presenter is you. tools/transcribe.py finds where each line was said in your take; that stretch of
            your own audio becomes the line, and the plate starts at the same moment, so picture and voice stay in
            sync without lip-sync.
@@ -21,17 +25,19 @@ Either way a change of wording or delivery retimes every scene, slide build, poi
 The key is ELEVEN_LABS_API_KEY, found by tools/keys.py (environment or a gitignored .env). It is sent in a header
 and never printed. Transcription (footage mode) uses Deepgram first; see tools/transcribe.py.
 """
-import base64, json, math, os, pathlib, re, subprocess, sys, tempfile, time, tomllib, urllib.error, urllib.request
+import base64, json, math, os, pathlib, re, shutil, subprocess, sys, tempfile, time, tomllib, urllib.error, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 # AXEL_SCRIPT picks another script (a draft from `axel init`, say); relative paths are from film/.
 SCRIPT_PATH = ROOT / os.environ.get("AXEL_SCRIPT", "script.toml")
 SCRIPT = tomllib.loads(SCRIPT_PATH.read_text())
-VOICE_CFG, FOOT_CFG = SCRIPT["voice"], SCRIPT["footage"]
+VOICE_CFG, FOOT_CFG = SCRIPT["voice"], SCRIPT.get("footage", {"path": "none"})
 MODE = os.environ.get("AXEL_VOICE_MODE", VOICE_CFG.get("mode", "eleven"))
 VOICE_ID = os.environ.get("ELEVEN_VOICE", VOICE_CFG.get("eleven_voice", "yH7WW3zeKrRMuKt6sg5a"))
 MODEL = os.environ.get("ELEVEN_MODEL", VOICE_CFG.get("eleven_model", "eleven_v3"))
+EDGE_VOICE = os.environ.get("EDGE_VOICE", VOICE_CFG.get("edge_voice", "en-NG-AbeoNeural"))
+EDGE_RATE = VOICE_CFG.get("edge_rate", "+0%")
 SCENES = [(s["name"], s["lead"], s["tail"], s["shortest"], s.get("take_in", 0.0)) for s in SCRIPT["scene"]]
 LINES = [s["line"] for s in SCRIPT["scene"]]
 HOLD_AFTER = {s["name"]: (s["hold"]["cue"], s["hold"]["seconds"]) for s in SCRIPT["scene"] if "hold" in s}
@@ -41,7 +47,13 @@ CUES = [(c["name"], _index[c["scene"]], c["word"], c.get("nth", 1)) for c in SCR
 # Scene kinds: the layout a scene uses (src/lib.rs dispatches on these). full, card and screen take any script;
 # split, section, code and focus are this film's own slides, which build on the named cues below.
 KINDS = [s.get("kind", "full") for s in SCRIPT["scene"]]
-KNOWN_KINDS = {"full", "card", "split", "section", "code", "focus", "screen"}
+KNOWN_KINDS = {"full", "card", "split", "section", "code", "focus", "screen", "broll"}
+# Kinds that show the presenter (src/lib.rs place_of). A script with none of them is faceless: it needs no take, and
+# [footage] path may be "none".
+PRESENTER_KINDS = {"full", "card", "split", "section", "focus", "screen"}
+FACELESS = not any(k in PRESENTER_KINDS for k in KINDS)
+PRESENTER = SCRIPT.get("presenter", {})
+MUSIC = SCRIPT.get("music", [])
 # Each bespoke kind's cues, with the values measured in the reference film. A script that does not use a kind still
 # compiles its slide, so its cues get these values: a set the slide's own tests already pass on.
 KIND_DEFAULTS = {
@@ -122,6 +134,60 @@ def voice_eleven():
     FOOTAGE.unlink(missing_ok=True)
 
 
+EDGE_SAY = r'''
+import asyncio, json, sys
+import edge_tts
+
+async def main(text, voice, rate, out):
+    words = []
+    with open(out, "wb") as f:
+        async for chunk in edge_tts.Communicate(text, voice, rate=rate, boundary="WordBoundary").stream():
+            if chunk["type"] == "audio":
+                f.write(chunk["data"])
+            elif chunk["type"] == "WordBoundary":
+                # offset and duration come in 100 ns ticks
+                words.append([chunk["text"], round(chunk["offset"] / 1e7, 3), round(chunk["duration"] / 1e7, 3)])
+    json.dump(words, sys.stdout)
+
+asyncio.run(main(*sys.argv[1:5]))
+'''
+
+
+def edge_python():
+    """The Python that has edge_tts: this one, or the one behind the edge-tts command (pipx and uv tool installs)."""
+    try:
+        import edge_tts  # noqa: F401
+        return sys.executable
+    except ImportError:
+        pass
+    exe = shutil.which("edge-tts")
+    if exe:
+        first = pathlib.Path(exe).read_text(errors="replace").splitlines()[0]
+        if first.startswith("#!"):
+            return first[2:].strip()
+    sys.exit("edge mode needs edge-tts: pipx install edge-tts (or uv tool install edge-tts)")
+
+
+def voice_edge():
+    py = edge_python()
+    words = {}
+    for i, text in enumerate(LINES):
+        with tempfile.NamedTemporaryFile(suffix=".mp3") as raw:
+            for attempt in range(4):
+                r = subprocess.run([py, "-c", EDGE_SAY, text, EDGE_VOICE, EDGE_RATE, raw.name], capture_output=True, text=True)
+                if r.returncode == 0 and r.stdout.strip() not in ("", "[]"):
+                    break
+                time.sleep(3 * (attempt + 1))
+            else:
+                sys.exit(f"edge-tts failed on line {i + 1}: {r.stderr[-400:]}")
+            w = json.loads(r.stdout)
+            loudnorm(raw.name, ROOT / f"runtime-media/vo{i + 1:02d}.mp3")
+        words[f"vo{i + 1:02d}"] = w
+        print(f"vo{i + 1:02d}: {len(w)} words, {w[-1][1] + w[-1][2]:.2f} s ({EDGE_VOICE})", file=sys.stderr)
+    (ROOT / "tools/words.json").write_text(json.dumps(words, indent=1))
+    FOOTAGE.unlink(missing_ok=True)
+
+
 def voice_footage():
     """Cut each line from the presenter's own take, at the moment it was said."""
     from transcribe import align, transcribe
@@ -189,6 +255,31 @@ def check_script():
             for z in sc.get("zoom", []):
                 if cue_scene.get(z["cue"]) != sc["name"]:
                     sys.exit(f"scene {sc['name']}: zoom cue {z['cue']} must be a [[cue]] on this scene's line")
+        if kind == "broll":
+            clips = sc.get("clips", [])
+            if not clips:
+                sys.exit(f"scene {sc['name']} (kind broll): set clips = [{{ path = \"runtime-media/broll/a.mp4\" }}, "
+                         f"{{ path = \"...\", cue = \"CUE\" }}]")
+            for k, c in enumerate(clips):
+                path = c.get("path", "")
+                if not path.startswith("runtime-media/broll/") or any(ch.isspace() for ch in path):
+                    sys.exit(f"scene {sc['name']}: clip {path!r} must live in runtime-media/broll/ (it goes to the box with "
+                             f"the voice lines) and have no spaces in its name")
+                if not (ROOT / path).exists():
+                    sys.exit(f"scene {sc['name']}: clip {path} not found (axel broll fetch gets the manifest's clips)")
+                if k > 0 and cue_scene.get(c.get("cue")) != sc["name"]:
+                    sys.exit(f"scene {sc['name']}: clip {k + 1} cuts in on a word: give it cue = \"NAME\", a [[cue]] on "
+                             f"this scene's line")
+    if FACELESS and not any(k == "broll" or k in KIND_CUES for k in KINDS):
+        sys.exit("script.toml: no scene draws anything; use broll, code or a presenter kind")
+    if not FACELESS and FOOT_CFG.get("path", "none") == "none":
+        sys.exit("script.toml: presenter scenes need a take: set [footage] path")
+    names = {s["name"] for s in SCRIPT["scene"]}
+    for m in MUSIC:
+        if m.get("from", SCRIPT["scene"][0]["name"]) not in names:
+            sys.exit(f"[[music]] {m.get('path')}: from = {m.get('from')!r} is not a scene")
+        if not (ROOT / m["path"]).exists():
+            sys.exit(f"[[music]] {m['path']} not found")
     for kind in KIND_CUES:
         if KINDS.count(kind) > 1:
             sys.exit(f"kind {kind} is used twice: its slide builds on one set of cues; use it once")
@@ -199,6 +290,8 @@ def write_cues():
     cues = {name: cue_time(words, line, word, nth) for name, line, word, nth in CUES}
     footage = json.loads(FOOTAGE.read_text()) if FOOTAGE.exists() else None
     take_len = footage["length"] if footage else FOOT_CFG.get("length", 15.9)
+    # A faceless film has no plate: no scene is cut from a take, so the take's length bounds nothing.
+    take_len = None if FACELESS else take_len
     rows, voice, segs, leads, t = [], [], [], {}, 0.0
     for i, (name, lead, tail, shortest, src_in) in enumerate(SCENES):
         vo = ROOT / f"runtime-media/vo{i + 1:02d}.mp3"
@@ -227,6 +320,8 @@ def write_cues():
                       file=sys.stderr)
                 dur = fit
                 b = round(t + dur, 1)
+        elif take_len is None:
+            src = 0.0
         else:
             if dur > take_len:
                 sys.exit(f"scene {name} needs {dur:.1f} s, longer than the {take_len} s take")
@@ -234,7 +329,10 @@ def write_cues():
         rows.append((name, a, b)); voice.append((f"vo{i + 1:02d}.mp3", round(a + lead, 3), lead))
         segs.append((a, b, src, name)); t = b
     total = t
-    source = f"ElevenLabs {MODEL}, voice {VOICE_ID}" if not footage else f"the presenter's own take, {footage['path']}"
+    source = (f"the presenter's own take, {footage['path']}" if footage else
+              f"Edge neural voice {EDGE_VOICE}" if MODE == "edge" else f"ElevenLabs {MODEL}, voice {VOICE_ID}")
+    if take_len is None:
+        take_len = total
     out = ["// Generated by tools/voice.py from script.toml, tools/words.json and the voice files. Do not edit by hand.",
            f"// Voice: {source}.", "",
            "/// (scene, start second, end second).",
@@ -297,11 +395,12 @@ def write_cues():
         out += ["", "/// Cues of slide kinds this script does not use: never drawn, defined (with the reference film's",
                 "/// values) so every slide compiles and passes its own tests."]
         out += [f"pub const {n}: f32 = {KIND_DEFAULTS[kind][n]:.3f};" for kind, n in unused]
+    out += broll_and_music(rows, leads, cues)
     (ROOT / "src/cues.rs").write_text("\n".join(out) + "\n")
     key = FOOT_CFG.get("key", "green")
     (ROOT / "tools/segments.txt").write_text(
         f"# film start, film end, source in-point (s), scene. Generated by tools/voice.py.\n"
-        f"# take: {FOOT_CFG['path']}\n# key: {key} {FOOT_CFG.get('key_colour', '0x66DD09')}\n"
+        f"# take: {'none' if FACELESS else FOOT_CFG['path']}\n# key: {key} {FOOT_CFG.get('key_colour', '0x66DD09')}\n"
         + "".join(f"{a:.1f} {b:.1f} {s:.3f} {n}\n" for a, b, s, n in segs))
     # Screen scenes: which recording plays over which stretch of the film (tools/screen_plate.sh reads this).
     lines = ["# film start, film end, recording in-point (s), recording (or -), scene. Generated by tools/voice.py."]
@@ -312,8 +411,60 @@ def write_cues():
     print("scenes: " + ", ".join(f"{n} {b - a:.1f}" for n, a, b in rows) + f" | total {total:.1f} s", file=sys.stderr)
 
 
+def broll_and_music(rows, leads, cues):
+    """The b-roll cut list (tools/brolls.txt), its captions, the music tracks and the lower third, as Rust consts."""
+    plate = ["# film start, film end, clip in-point (s), clip (or -), scene. Generated by tools/voice.py."]
+    captions = []
+    for (n, a, b), sc, kind in zip(rows, SCRIPT["scene"], KINDS):
+        if kind != "broll":
+            plate.append(f"{a:.3f} {b:.3f} 0.000 - {n}")
+            continue
+        clips = sc["clips"]
+        # Clip k cuts in on its cue word (a couple of frames early, as an editor cuts); the first opens the scene.
+        starts = [a] + [round(a + leads[n] + cues[c["cue"]] - c.get("early", 0.05), 3) for c in clips[1:]]
+        if any(s1 <= s0 for s0, s1 in zip(starts, starts[1:])) or starts[-1] >= b:
+            sys.exit(f"scene {n}: its clips' cue words must come in order, each after the last, inside the scene")
+        ends = starts[1:] + [b]
+        for c, s, e in zip(clips, starts, ends):
+            plate.append(f"{s:.3f} {e:.3f} {c.get('in', 0.0):.3f} {c['path']} {n}")
+            if c.get("caption"):
+                captions.append((s, e, c["caption"]))
+    (ROOT / "tools/brolls.txt").write_text("\n".join(plate) + "\n")
+    start_of = {n: a for n, a, _ in rows}
+    ordered = sorted(MUSIC, key=lambda m: start_of[m.get("from", rows[0][0])])
+    tracks = []
+    for k, m in enumerate(ordered):
+        a = start_of[m.get("from", rows[0][0])]
+        e = start_of[ordered[k + 1].get("from")] if k + 1 < len(ordered) else rows[-1][2]
+        f = f"music-{k + 1:02d}.mp3"
+        # The same loudness as the voice lines (in stereo), starting `in` seconds into the track and cut a little past
+        # its stretch, so gain_db reads as "this far under the voice" whatever the track's own mastering.
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{m.get('in', 0.0):.3f}", "-t", f"{e - a + 2:.3f}",
+                        "-i", str(ROOT / m["path"]), "-vn", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", "48000",
+                        "-ac", "2", "-c:a", "libmp3lame", "-b:a", "192k", str(ROOT / "runtime-media" / f)], check=True)
+        have = length(ROOT / "runtime-media" / f)
+        if have < e - a:
+            print(f"[[music]] {m['path']}: {have:.1f} s long for a {e - a:.1f} s stretch; it ends early", file=sys.stderr)
+        tracks.append((f, a, e, m.get("gain_db", -11.0), m.get("duck_db", -4.0), m.get("fade", 1.5)))
+    for stale in (ROOT / "runtime-media").glob("music-*.mp3"):
+        if stale.name not in {t[0] for t in tracks}:
+            stale.unlink()
+    out = ["", "/// B-roll captions: (film second on, film second off, text), drawn over the clip.",
+           f"pub const BROLL_CAPTIONS: [(f32, f32, &str); {len(captions)}] = ["]
+    out += [f"    ({s:.3f}, {e:.3f}, {json.dumps(t)})," for s, e, t in captions] + ["];"]
+    out += ["/// Music beds: (file, film second it starts, film second it ends, gain dB against the voice, extra dB while the",
+            "/// voice speaks, fade seconds). Each file is loudness-matched to the voice lines, so the gain is relative to them.",
+            f"pub const MUSIC: [(&str, f32, f32, f32, f32, f32); {len(tracks)}] = ["]
+    out += [f'    ("{f}", {a:.3f}, {e:.3f}, {g:.1f}, {d:.1f}, {fd:.2f}),' for f, a, e, g, d, fd in tracks] + ["];"]
+    lt = (f'Some(({json.dumps(PRESENTER["name"])}, {json.dumps(PRESENTER.get("role", ""))}))'
+          if PRESENTER.get("name") else "None")
+    out += ["/// The name card (script.toml [presenter]); None draws no lower third.",
+            f"pub const LOWER_THIRD: Option<(&str, &str)> = {lt};"]
+    return out
+
+
 if __name__ == "__main__":
     check_script()
     if "--cues-only" not in sys.argv:
-        voice_footage() if MODE == "footage" else voice_eleven()
+        {"footage": voice_footage, "edge": voice_edge}.get(MODE, voice_eleven)()
     write_cues()
