@@ -109,6 +109,7 @@ def speak(key, text):
 
 VOICE_MODES = ("footage", "edge", "eleven")
 SCENE_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
+CUE_NAME = re.compile(r"[A-Z][A-Z0-9_]*")
 
 
 def rust_str(text):
@@ -287,12 +288,20 @@ def check_script():
     if MODE not in VOICE_MODES:
         sys.exit(f"voice mode {MODE!r} is not one of {', '.join(VOICE_MODES)} ([voice] mode or AXEL_VOICE_MODE)")
     names = [s["name"] for s in SCRIPT["scene"]]
-    if len(set(names)) != len(names):
-        sys.exit("script.toml: scene names must be unique")
+    # Unique once upper-cased: Intro and intro would both define LEAD_INTRO.
+    if len({n.upper() for n in names}) != len(names):
+        sys.exit("script.toml: scene names must be unique (ignoring case)")
     for n in names:
         # Names become Rust constants (LEAD_<NAME>) and fields of the plate lists, so they are identifiers.
         if not SCENE_NAME.fullmatch(n):
             sys.exit(f"scene name {n!r}: use letters, digits and _ only, starting with a letter")
+    cue_names = [c["name"] for c in SCRIPT.get("cue", [])]
+    for n in cue_names:
+        # Cue names are written as Rust constants as they stand; LEAD_ belongs to the scenes' leads.
+        if not CUE_NAME.fullmatch(n) or n.startswith("LEAD_"):
+            sys.exit(f"[[cue]] name {n!r}: use CAPITALS, digits and _ only, starting with a letter, not LEAD_")
+    if len(set(cue_names)) != len(cue_names):
+        sys.exit("script.toml: [[cue]] names must be unique")
     cue_scene = {c["name"]: c["scene"] for c in SCRIPT.get("cue", [])}
     for sc, kind in zip(SCRIPT["scene"], KINDS):
         if kind not in KNOWN_KINDS:
@@ -343,6 +352,9 @@ def check_script():
     for m in MUSIC:
         if m.get("from", SCRIPT["scene"][0]["name"]) not in names:
             sys.exit(f"[[music]] {m.get('path')}: from = {m.get('from')!r} is not a scene")
+        if re.fullmatch(r"(\./)?runtime-media/music-[^/]*\.mp3", m["path"]):
+            # Those names are this script's own output, which each run replaces or removes.
+            sys.exit(f"[[music]] {m['path']}: keep tracks out of runtime-media/music-*.mp3 (use music/)")
         if not (ROOT / m["path"]).exists():
             sys.exit(f"[[music]] {m['path']} not found")
         try:
@@ -531,10 +543,13 @@ def broll_and_music(rows, leads, cues, stage, staged, put):
         # shorter than its stretch loops (the beds fade in and out, so the seam sits under the voice).
         src = ROOT / m["path"]
         loops = length(src) - m.get("in", 0.0) < e - a + 2
-        r = subprocess.run(["ffmpeg", "-v", "error", "-y", *(["-stream_loop", "-1"] if loops else []),
-                            "-ss", f"{m.get('in', 0.0):.3f}", "-i", str(src), "-t", f"{e - a + 2:.3f}", "-vn",
-                            "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", "48000", "-ac", "2", "-c:a", "libmp3lame",
-                            "-b:a", "192k", str(stage / f)], capture_output=True, text=True)
+        # The loop repeats the track from `in`, not from its start: trim first, then loop what is left.
+        repeat = ",aloop=loop=-1:size=2147483647" if loops else ""
+        r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-vn",
+                            "-af", f"atrim=start={m.get('in', 0.0):.3f},asetpts=PTS-STARTPTS{repeat},"
+                                   "loudnorm=I=-16:TP=-1.5:LRA=11", "-t", f"{e - a + 2:.3f}",
+                            "-ar", "48000", "-ac", "2", "-c:a", "libmp3lame", "-b:a", "192k", str(stage / f)],
+                           capture_output=True, text=True)
         if r.returncode != 0:
             sys.exit(f"[[music]] {m['path']}: ffmpeg failed: {r.stderr[-400:]} (no generated file was changed)")
         have = length(stage / f)

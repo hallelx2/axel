@@ -25,10 +25,14 @@ for s in "${SEGS[@]}"; do
   read -r a b in scene <<<"$s"
   # A lip-synced scene (lipsync/merge.py: the take at 60 fps with the mouth re-driven to the voice) replaces the take.
   src_file="$SRC"
-  if [ -n "${scene:-}" ] && [ -f "$ROOT/lipsync/out/$scene.60.mp4" ]; then src_file="$ROOT/lipsync/out/$scene.60.mp4"; in=0; fi
+  # A scene with no presenter (in-point below 0) stays blank, whatever an earlier lip-sync run left behind.
+  blank=$(python3 -c 'import sys; print(1 if float(sys.argv[1]) < 0 else 0)' "$in")
+  if [ "$blank" = 0 ] && [ -n "${scene:-}" ] && [ -f "$ROOT/lipsync/out/$scene.60.mp4" ]; then
+    src_file="$ROOT/lipsync/out/$scene.60.mp4"; in=0
+  fi
   # Frames as src/lib.rs frames() counts them (f32::round: halves away from zero), from arguments, never from source.
   n=$(python3 -c 'import math, sys; a, b = map(float, sys.argv[1:3]); print(math.floor(b * 60 + 0.5) - math.floor(a * 60 + 0.5))' "$a" "$b")
-  if python3 -c 'import sys; sys.exit(0 if float(sys.argv[1]) < 0 else 1)' "$in"; then
+  if [ "$blank" = 1 ]; then
     nice ffmpeg -v error -y -f lavfi -i "color=c=0x0B0B0C:s=1920x1080:r=60" -frames:v "$n" \
       -c:v libx264 -preset veryfast -crf 30 -g 600 -pix_fmt yuv420p "$TMP/seg$i.mp4"
     echo "file '$TMP/seg$i.mp4'" >> "$TMP/list.txt"

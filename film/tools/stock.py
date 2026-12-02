@@ -28,7 +28,6 @@ records which Mixkit item it is: change a manifest entry's mixkit (or quality) a
 instead of keeping the old clip under the new clip's licence row.
 """
 import html
-import json
 import os
 import pathlib
 import re
@@ -130,8 +129,11 @@ def save(dest, data, source):
     """Write to a temporary name, then rename into place: an interrupted fetch never leaves a partial file at dest."""
     part = dest.with_name(f".{dest.name}.part")
     part.write_bytes(data)
-    os.replace(part, dest)
+    # The old marker goes first and the new one only after the media is in place: interrupted anywhere, dest is never
+    # vouched for by the wrong source, so the next fetch downloads it again.
     side = dest.with_name(dest.name + ".source")
+    side.unlink(missing_ok=True)
+    os.replace(part, dest)
     side.with_name(side.name + ".part").write_text(source + "\n")
     os.replace(side.with_name(side.name + ".part"), side)
 
