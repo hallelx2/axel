@@ -59,6 +59,18 @@ bin/axel lipsync                      # optional: re-drive the mouth on Modal
 bin/axel render
 ```
 
+**Faceless, no presenter:**
+
+```bash
+bin/axel stock videos programmer      # licensed Mixkit clips for a tag, each marked FREE or RESTRICTED
+bin/axel stock music tag/chill        # tracks: id, length, title, artist, mood
+bin/axel stock fetch film/scripts/hook.stock.toml   # download them; any Restricted clip is refused
+film/tools/own_clips.sh                 # the hook's other five clips, made from docs/img and a voice line
+#   a script whose scenes are kind = "broll", with a [[music]] bed and mode = "edge" (or "eleven")
+AXEL_SCRIPT=scripts/hook.toml bin/axel clock
+AXEL_SCRIPT=scripts/hook.toml bin/axel render
+```
+
 ## How a film is described
 
 Everything about a film lives in [`film/script.toml`](film/script.toml). A scene is one line of speech and a layout:
@@ -106,6 +118,7 @@ The scene kinds:
 | `full` | full frame | nothing else |
 | `card` | tall window on the right | a slide: heading and up to five points, each on its cue word |
 | `screen` | corner square | a recording in a window; the camera springs in on each zoom key's word and back out |
+| `broll` | none | full-frame clips that cut on spoken words, with an optional caption over each (faceless films) |
 | `split`, `section`, `code`, `focus` | tall, tall, off, corner | the first film's own slides, written in Rust ([`film/src/slides.rs`](film/src/slides.rs), [`film/src/code.rs`](film/src/code.rs)): copy one to make a new kind |
 
 `tools/voice.py` checks the script before it writes anything: unknown kinds, a card without a heading, a zoom or
@@ -122,6 +135,7 @@ reveal on a word that is not in that scene's line, and a take too short for a sc
 | `axel clock` | [`tools/voice.py`](film/tools/voice.py) | Voices (eleven) or cuts (footage) every line, then writes the clock: `src/cues.rs`, `tools/segments.txt`, `tools/screens.txt` |
 | `axel screens` | [`tools/screen_plate.sh`](film/tools/screen_plate.sh) | Cuts every screen scene's recording to the film clock at 60 fps |
 | `axel lipsync` | [`lipsync/run.py`](film/lipsync/run.py) | LatentSync on Modal for avatar mode |
+| `axel stock …` | [`tools/stock.py`](film/tools/stock.py) | `videos <tag>`, `music <tag>`, `fetch <manifest>`: licensed Mixkit clips and tracks, with each clip's licence read from its own page and written to `runtime-media/broll/LICENCES.md` |
 | `axel box <step>` | [`tools/daytona.py`](film/tools/daytona.py) | The build box: `up`, `sync`, `plate`, `build`, `test`, `frames 2,9,25`, `clip 20s..30s`, `render`, `down` |
 | `axel render` | | Screens, sync, plate, build, test and render in one go |
 | `axel gif …` | [`tools/gif.sh`](film/tools/gif.sh) | A two-pass palette GIF of a film or a stretch of it |
@@ -148,6 +162,49 @@ shrinks to fit. If the take ends before a scene's tail, the scene ends with the 
 lines, and the cue words landed within 0.2 s of the original clock for 11 of 15 cues (worst: "Run", 0.42 s late, on
 music-mixed audio). Local Whisper placed the lines too, with its first word snapped to 0.0 s, which is the case the
 lead-shrinking handles.
+
+## Faceless films, in detail
+
+A faceless explainer is a voice over pictures that change on the words: stock clips in the hook, then diagrams and
+code. A script with no scene of a presenter kind (`full`, `card`, `split`, `section`, `focus` or `screen`) is faceless, needs
+no footage (`[footage] path = "none"`) and draws no name card unless it has a `[presenter]` table.
+
+```toml
+[voice]
+mode = "edge"                    # free: Microsoft Edge's neural voices, word-timed. "eleven" works too
+edge_voice = "en-NG-AbeoNeural"
+edge_rate = "+4%"
+
+[[music]]                        # a bed under the voice from this scene to the next bed (or the end)
+path = "music/digital-clouds.mp3"
+from = "Open"
+gain_db = -13.0                  # against the voice lines, which share its loudness (-16 LUFS)
+duck_db = -3.0                   # further down while the voice speaks
+fade = 1.2
+
+[[scene]]
+name = "Crew"
+kind = "broll"
+line = "... and I have a laptop that is ninety-nine percent full."
+clips = [
+  { path = "runtime-media/broll/crew.mp4", in = 3.0 },
+  { path = "runtime-media/broll/laptop.mp4", cue = "CREW_LAPTOP", caption = "Disk: 99% full" },
+]
+```
+
+The first clip starts with the scene; each later clip cuts in 50 ms before its cue word, so the picture changes as
+the word lands. `in` is where in the clip to start. `voice.py` writes the cut list to `tools/brolls.txt` and the
+captions and music to `src/cues.rs`; the build box cuts `runtime-media/broll.mp4` from it at 60 fps (frame N of the
+plate is frame N of the film), filling the frame and warning when a clip is shorter than its stretch.
+
+The music is loudness-matched to the voice lines when the clock is written, then mixed in the render with FFrames'
+ducking, so it dips under speech and comes back up in the gaps.
+
+**Where the stock comes from.** Mixkit marks every video Free (commercial use, YouTube included, no attribution) or
+Restricted (personal use only), and `stock.py` reads that from each clip's own page and refuses a Restricted one; all
+Mixkit music is under its Free licence. Neither licence lets you share the files themselves, so they are gitignored
+and fetched again from the manifest. Pexels and Pixabay are also free for this, through their APIs with a free key.
+Film and TV clips are not licensed for this at all, however often explainers use them.
 
 ---
 

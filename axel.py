@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """axel: make a talk-to-camera explainer where the presenter shares the frame with slides, code and screen recordings.
 
-Two ways in:
+Three ways in:
   avatar     a stock or generated presenter, voiced line by line by ElevenLabs (script.toml mode = "eleven"),
              optionally lip-synced on Modal
   your take  your own camera footage: Axel transcribes it, finds each line, and cuts picture and voice from the same
              moment (mode = "footage"), so nothing needs lip-sync
+  faceless   no presenter at all: b-roll scenes cut between licensed clips on spoken words, under a music bed, voiced
+             by ElevenLabs or free by Edge (mode = "edge"); film/scripts/hook.toml is a worked example
 
   axel doctor                       what is installed, which keys are present (names only), what is missing
   axel study <reference.mp4>        shot list, contact sheet, pacing and words of a reference you want to match
@@ -16,11 +18,13 @@ Two ways in:
   axel screens                      cut the screen plate from the screen scenes' recordings
   axel lipsync [scene...]           re-drive the presenter's mouth to the voice on Modal (avatar mode)
   axel take                         fetch the stock green-screen presenter (Mixkit 28287) into film/take/
+  axel stock videos|music <tag> [n] licensed Mixkit clips or tracks for a tag, each clip's licence read from its page
+  axel stock fetch <stock.toml>     download a manifest's clips and tracks, refusing any clip not under the Free licence
   axel box <step> [...]             the Daytona build box: up, sync, plate, build, test, frames, clip, render, down
   axel render                       sync, plate, screens, build, test and render on the box -> film/output/film.mp4
   axel gif <in.mp4> <out.gif> [w] [fps] [start] [len]
 
-Everything runs from film/; script.toml there is the one file you edit.
+Everything runs from film/; script.toml there is the one file you edit (AXEL_SCRIPT=scripts/hook.toml picks another).
 """
 import json
 import os
@@ -51,7 +55,7 @@ def doctor():
     from keys import find
 
     rows = []
-    for name, why in [("ffmpeg", "every cut, plate and GIF"), ("ffprobe", "lengths"), ("uv", "local Whisper"),
+    for name, why in [("ffmpeg", "every cut, plate and GIF"), ("ffprobe", "lengths"), ("uv", "local Whisper"), ("edge-tts", "free voice (mode = \"edge\")"),
                       ("node", "browser recordings"), ("google-chrome-stable", "browser recordings (real Chrome)"),
                       ("gpu-screen-recorder", "desktop recordings"), ("wf-recorder", "desktop recordings (fallback)"),
                       ("slurp", "region recordings"), ("modal", "lip-sync (avatar mode)"), ("cargo", "local builds")]:
@@ -179,6 +183,8 @@ def main():
         dest.parent.mkdir(parents=True, exist_ok=True)
         run("curl", "-fL", "--progress-bar", "-o", dest, TAKE_URL)
         print(dest)
+    elif cmd == "stock":
+        py("stock.py", *rest)
     elif cmd == "box":
         py("daytona.py", *rest)
     elif cmd == "render":

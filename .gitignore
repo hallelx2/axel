@@ -22,3 +22,9 @@ film/.sandbox
 film/take/
 film/tools/transcripts/
 film/tools/footage.json
+
+# Licensed stock (Mixkit: usable in a film, not to be redistributed as files). tools/stock.py fetches it again.
+film/runtime-media/broll/
+film/runtime-media/broll.mp4
+film/runtime-media/music-*.mp3
+film/music/

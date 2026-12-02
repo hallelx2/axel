@@ -1,0 +1,132 @@
+# The hook of "I rebuilt a keynote-style talk video in Rust": the first five lines of the narration script, faceless,
+# in the style of a voiceover explainer (b-roll cut on spoken words under a music bed). A pilot for the b-roll, music
+# and Edge voice support.
+#
+#   python3 tools/stock.py fetch scripts/hook.stock.toml     # the licensed clips and the track
+#   tools/own_clips.sh                                        # Axel's own five clips, from this repository
+#   AXEL_SCRIPT=scripts/hook.toml python3 tools/voice.py      # voice the lines, write the clock
+#   AXEL_SCRIPT=scripts/hook.toml ../bin/axel render
+#
+# The clips under runtime-media/broll/ that are not in hook.stock.toml are Axel's own, made by tools/own_clips.sh:
+# the first film and its teaser (docs/img), the study's contact sheet, a waveform of a voice line and the avatar take
+# (AVATAR=path/to/take.mp4; without one, a still of the first film stands in).
+
+[voice]
+# A stand-in until the cloned voice exists: Edge's Nigerian English male voice.
+mode = "edge"
+edge_voice = "en-NG-AbeoNeural"
+edge_rate = "+4%"
+
+[footage]
+path = "none"
+
+[[music]]
+path = "music/digital-clouds.mp3"   # Mixkit music 175, "Digital Clouds" by Alejandro Magaña (A. M.)
+from = "Open"
+gain_db = -13.0
+duck_db = -3.0
+fade = 1.2
+
+[[scene]]
+name = "Open"
+kind = "broll"
+line = "So I decided to rebuild one of those keynote-style talk videos, the kind with a presenter on a clean blue stage and slides building quietly beside him, out of curiosity, but honestly it was mostly out of envy."
+lead = 0.2
+tail = 0.35
+shortest = 0.0
+clips = [
+  { path = "runtime-media/broll/axel-film.mp4", in = 2.0 },
+  { path = "runtime-media/broll/frustrated.mp4", cue = "OPEN_ENVY", in = 1.0, caption = "Mostly out of envy" },
+]
+
+[[scene]]
+name = "Crew"
+kind = "broll"
+line = "Because let's be real, every talk that goes viral on my timeline looks like it had a lighting crew, an editor and a motion designer behind it, and I have a laptop that is ninety-nine percent full."
+lead = 0.1
+tail = 0.35
+shortest = 0.0
+clips = [
+  { path = "runtime-media/broll/crew.mp4", in = 3.0 },
+  { path = "runtime-media/broll/laptop.mp4", cue = "CREW_LAPTOP", caption = "Disk: 99% full" },
+]
+
+[[scene]]
+name = "Edit"
+kind = "broll"
+line = "If you have ever tried to make a technical video on your own, you know exactly what I mean, and if you have not, trust me when I say the editing takes longer than the thing you are explaining."
+lead = 0.1
+tail = 0.35
+shortest = 0.0
+clips = [
+  { path = "runtime-media/broll/late.mp4", in = 4.0 },
+  { path = "runtime-media/broll/editing.mp4", cue = "EDIT_EDITING", caption = "The edit takes longer than the idea" },
+]
+
+[[scene]]
+name = "Study"
+kind = "broll"
+line = "So I took one of those videos and studied it frame by frame, then I tried to rebuild the whole look myself with code, a stock presenter and an AI voice, to see how close I could get and what it would actually cost."
+lead = 0.1
+tail = 0.35
+shortest = 0.0
+clips = [
+  { path = "runtime-media/broll/contact-sheet.mp4", caption = "Studied frame by frame" },
+  { path = "runtime-media/broll/code.mp4", cue = "STUDY_CODE" },
+  { path = "runtime-media/broll/programmer.mp4", cue = "STUDY_COST", caption = "What would it actually cost?" },
+]
+
+[[scene]]
+name = "Promise"
+kind = "broll"
+line = "Spoiler, one finished film costs less than a dollar, and by the end of this video you will see how every frame of it is drawn in Rust, how the voice sets the clock for the whole film, and how I made a version of me talk from a single photo."
+lead = 0.1
+tail = 0.8
+shortest = 0.0
+clips = [
+  { path = "runtime-media/broll/axel-teaser.mp4", caption = "$0.55 to $0.85 a film" },
+  { path = "runtime-media/broll/code.mp4", cue = "PROMISE_RUST", in = 2.0, caption = "Every frame drawn in Rust" },
+  { path = "runtime-media/broll/waveform.mp4", cue = "PROMISE_VOICE", caption = "The voice sets the clock" },
+  { path = "runtime-media/broll/avatar.mp4", cue = "PROMISE_PHOTO", in = 3.0, caption = "Me, from a single photo" },
+]
+
+[[cue]]
+name = "OPEN_ENVY"
+scene = "Open"
+word = "honestly"
+
+[[cue]]
+name = "CREW_LAPTOP"
+scene = "Crew"
+word = "laptop"
+
+[[cue]]
+name = "EDIT_EDITING"
+scene = "Edit"
+word = "editing"
+
+[[cue]]
+name = "STUDY_CODE"
+scene = "Study"
+word = "code"
+
+[[cue]]
+name = "STUDY_COST"
+scene = "Study"
+word = "what"
+nth = 1
+
+[[cue]]
+name = "PROMISE_RUST"
+scene = "Promise"
+word = "every"
+
+[[cue]]
+name = "PROMISE_VOICE"
+scene = "Promise"
+word = "voice"
+
+[[cue]]
+name = "PROMISE_PHOTO"
+scene = "Promise"
+word = "made"

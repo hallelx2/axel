@@ -7,6 +7,10 @@
 //! * voice: `VOICE`, ElevenLabs lines placed in the scenes; builds inside scenes land on measured word times.
 //!   All three are generated into `src/cues.rs` by `tools/voice.py`, so a new voice retimes the whole film;
 //! * the speaker plate: plate frame N is film frame N, so every placement is a crop of the same picture.
+//!
+//! A film with no presenter scenes is faceless: b-roll (`broll`) and drawn scenes (`code`) over a voice and a music
+//! bed, with no take and no plate.
+pub mod broll;
 pub mod code;
 pub mod cues;
 pub mod kit;
@@ -14,7 +18,7 @@ pub mod screen;
 pub mod slides;
 
 use fframes::{
-    AudioMap, AudioTimestamp, AudioTrack, Color, Duration, FFramesContext, FFramesSyncedVideoFrame, Frame, Scene, Scenes,
+    AudioMap, AudioTimestamp, AudioTrack, Color, Ducking, Duration, FFramesContext, FFramesSyncedVideoFrame, Frame, Scene, Scenes,
     Svgr, SyncVideoFrameInput, Video,
 };
 use kit::*;
@@ -131,7 +135,8 @@ impl Film {
         }
     }
 
-    /// Film frame `g`. `plate` is this frame of the speaker plate, `rec` of the screen plate (screen scenes only).
+    /// Film frame `g`. `plate` is this frame of the speaker plate; `rec` is this frame of the screen plate in a screen
+    /// scene, or of the b-roll plate in a broll scene.
     pub fn draw(&self, g: usize, plate: Option<Plate>, rec: Option<Plate>) -> Svgr<'static> {
         let i = Self::scene_at(g);
         let (_, a, _) = SCENES[i];
@@ -145,6 +150,7 @@ impl Film {
             "code" => code::code(t),
             "focus" => slides::focus(t),
             "screen" => screen::screen(i, t, rec),
+            "broll" => broll::broll(g as f32 / FPS, rec),
             _ => Svgr::empty(),
         };
         let speaker = Self::speaker(place, plate);
@@ -156,8 +162,12 @@ impl Film {
     }
 }
 
-/// The name card: always on, never animated (the reference holds it for the whole talk).
+/// The name card: always on, never animated (the reference holds it for the whole talk). script.toml's [presenter]
+/// names it; without one there is no card.
 pub fn lower_third() -> Svgr<'static> {
+    let Some((name, role)) = cues::LOWER_THIRD else {
+        return Svgr::empty();
+    };
     let (x, y, w, h) = (48., 905., 484., 137.);
     // The mark tile: 84 px, a three-colour arc (a neutral placeholder for your own mark).
     let (mx, my) = (x + 24., y + (h - 6.) / 2. - 42.);
@@ -174,8 +184,8 @@ pub fn lower_third() -> Svgr<'static> {
             <path d="M16 46 C 20 30, 36 30, 40 46" fill="none" stroke={RED} stroke-width="6" stroke-linecap="round"/>
             <circle cx="28" cy="44" r="5" fill={YELLOW}/>
         </g>
-        {text(mx + 84. + 24., y + 70., Type::new(SANS, 500, 46., INK).track(-0.3), "start", 1., "Halleluyah")}
-        {text(mx + 84. + 24., y + 106., Type::new(SANS, 400, 28., GREY), "start", 1., "Agents Engineering")}
+        {text(mx + 84. + 24., y + 70., Type::new(SANS, 500, 46., INK).track(-0.3), "start", 1., name)}
+        {text(mx + 84. + 24., y + 106., Type::new(SANS, 400, 28., GREY), "start", 1., role)}
     </g>)
 }
 
@@ -198,6 +208,15 @@ impl Video for Film {
         let tracks = VOICE
             .iter()
             .map(|&(file, at)| AudioTrack::new(file, Second(at)..AudioTimestamp::Eof).voice().gain_db(0.5))
+            .chain(cues::MUSIC.iter().map(|&(file, a, b, gain, duck, fade)| {
+                // A bed under the voice: matched to the voice's loudness by tools/voice.py, set `gain` under it, and
+                // eased down a little more while a line is spoken. Phrases close together merge so it never pumps.
+                AudioTrack::new(file, Second(a)..Second(b))
+                    .gain_db(gain)
+                    .fade_in(fade)
+                    .fade_out(fade)
+                    .duck(Ducking { depth_db: duck, attack: 0.25, hold: 0.4, release: 1.0, merge_gap: 1.2 })
+            }))
             .collect::<Vec<_>>();
         AudioMap::from(tracks)
     }
@@ -206,13 +225,12 @@ impl Video for Film {
         let g = frame.global_index;
         let kind = KINDS[Self::scene_at(g)];
         let place = place_of(kind);
-        // The screen plate is only decoded inside screen scenes; a film with none never opens it.
-        let rec = if kind == "screen" {
-            frame
-                .get_synced_video_frame(ctx, "screen.mp4", &SyncVideoFrameInput::default())
-                .map(|f| f.into_image().href())
-        } else {
-            None
+        // The screen and b-roll plates are only decoded inside their own scenes; a film with none never opens them.
+        let rec = match kind {
+            "screen" | "broll" => frame
+                .get_synced_video_frame(ctx, if kind == "screen" { "screen.mp4" } else { "broll.mp4" }, &SyncVideoFrameInput::default())
+                .map(|f| f.into_image().href()),
+            _ => None,
         };
         let plate = if place == Place::Off {
             None
@@ -255,9 +273,13 @@ mod tests {
             })
             .collect();
         assert_eq!(segs.len(), SCENES.len());
-        for ((_, a, b), (sa, sb, src)) in SCENES.iter().zip(&segs) {
+        for (((_, a, b), (sa, sb, src)), kind) in SCENES.iter().zip(&segs).zip(KINDS) {
             assert!((a - sa).abs() < 1e-4 && (b - sb).abs() < 1e-4, "segment {sa}..{sb} != scene {a}..{b}");
-            assert!(*src >= 0.0, "segment {sa}..{sb} starts before the take");
+            if *src < 0.0 {
+                // A blank stretch of the plate (-1): only for a scene that does not draw the presenter.
+                assert!(["code", "broll"].contains(&kind), "segment {sa}..{sb} is blank under a {kind} scene");
+                continue;
+            }
             assert!(src + (b - a) <= cues::TAKE, "segment {sa}..{sb} runs past the end of the take");
         }
     }
@@ -275,10 +297,46 @@ mod tests {
             .collect();
         assert_eq!(recs.len(), SCENES.len(), "tools/screens.txt is stale: run tools/voice.py --cues-only");
         for (i, ((_, a, b), kind)) in SCENES.iter().zip(KINDS).enumerate() {
-            assert!(["full", "card", "split", "section", "code", "focus", "screen"].contains(&kind), "scene {i}: kind {kind}");
+            assert!(["full", "card", "split", "section", "code", "focus", "screen", "broll"].contains(&kind), "scene {i}: kind {kind}");
             let (ra, rb, rec) = &recs[i];
             assert!((a - ra).abs() < 1e-4 && (b - rb).abs() < 1e-4, "screens.txt row {i} != scene {a}..{b}");
             assert_eq!(kind == "screen", rec != "-", "scene {i} ({kind}) and its recording {rec} disagree");
+        }
+    }
+
+    #[test]
+    fn the_broll_cut_list_covers_the_film_frame_for_frame_and_only_broll_scenes_have_clips() {
+        let rows: Vec<(f32, f32, String, String)> = include_str!("../tools/brolls.txt")
+            .lines()
+            .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
+            .map(|l| {
+                let v: Vec<&str> = l.split_whitespace().collect();
+                (v[0].parse().unwrap(), v[1].parse().unwrap(), v[3].to_string(), v[4].to_string())
+            })
+            .collect();
+        assert_eq!(rows[0].0, 0., "tools/brolls.txt is stale: run tools/voice.py --cues-only");
+        assert!(rows.windows(2).all(|w| (w[0].1 - w[1].0).abs() < 1e-4), "b-roll rows leave a gap or overlap");
+        assert!((rows[rows.len() - 1].1 - TOTAL).abs() < 1e-4, "b-roll rows end at {}, not {TOTAL}", rows[rows.len() - 1].1);
+        let n: usize = rows.iter().map(|r| frames(r.1) - frames(r.0)).sum();
+        assert_eq!(n, frames(TOTAL));
+        for (a, b, clip, scene) in &rows {
+            let i = SCENES.iter().position(|s| s.0 == scene).unwrap_or_else(|| panic!("row {a}..{b}: no scene {scene}"));
+            let (_, sa, sb) = SCENES[i];
+            assert!(*a >= sa - 1e-4 && *b <= sb + 1e-4, "row {a}..{b} of {scene} runs outside it ({sa}..{sb})");
+            assert_eq!(KINDS[i] == "broll", clip != "-", "scene {scene} ({}) and its clip {clip} disagree", KINDS[i]);
+            assert!(frames(*b) > frames(*a), "row {a}..{b} of {scene} is shorter than a frame");
+        }
+    }
+
+    #[test]
+    fn music_beds_play_in_order_inside_the_film_and_sit_under_the_voice() {
+        for w in cues::MUSIC.windows(2) {
+            assert!((w[0].2 - w[1].1).abs() < 1e-3, "music {} ends at {}, {} starts at {}", w[0].0, w[0].2, w[1].0, w[1].1);
+        }
+        for &(f, a, b, gain, duck, fade) in cues::MUSIC.iter() {
+            assert!(a >= 0. && b <= TOTAL + 1e-3 && b > a, "music {f} at {a}..{b} is outside the film");
+            assert!(gain < 0. && duck <= 0., "music {f} must sit under the voice: gain {gain}, duck {duck}");
+            assert!(fade * 2. <= b - a, "music {f}: its fades are longer than its stretch");
         }
     }
 
