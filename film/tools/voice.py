@@ -221,7 +221,10 @@ def voice_edge():
     for i, text in enumerate(LINES):
         with tempfile.NamedTemporaryFile(suffix=".mp3") as raw:
             for attempt in range(4):
-                r = subprocess.run([py, "-c", EDGE_SAY, text, EDGE_VOICE, EDGE_RATE, raw.name], capture_output=True, text=True)
+                # An argument list with no shell: the line's text, voice and rate reach the helper as argv entries it
+                # reads as data (EDGE_SAY is a constant), so nothing here is parsed by a shell or evaluated.
+                r = subprocess.run(  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit, python.lang.security.audit.dangerous-subprocess-use-tainted-env-args
+                    [py, "-c", EDGE_SAY, text, EDGE_VOICE, EDGE_RATE, raw.name], capture_output=True, text=True)
                 if r.returncode == 0 and r.stdout.strip() not in ("", "[]"):
                     break
                 time.sleep(3 * (attempt + 1))
